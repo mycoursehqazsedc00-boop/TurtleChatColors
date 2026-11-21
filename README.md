@@ -1,57 +1,43 @@
-# TurtleChatColors
+# TurtleChatColors (Patched for WoW 1.12 / Turtle WoW)
 
-Based on [DaMaGepyHUN/TurtleChatColors](https://github.com/DaMaGepyHUN/TurtleChatColors).
+> Improved guild chat and system messages: clickable class-colored names, compact Hardcore death/level-up formatting, keyword highlighting, and guild roster search.
 
-## What this addon does
+## Client Mods Used
+| Mod | Purpose in this addon | Required? |
+|---|---|---|
+| ClassicAPI | Optional `C_PlayerCache.GetPlayerInfoByName` fallback for class-coloring non-guild players in Hardcore system messages | Optional |
 
-- **Clickable, class-colored names in system messages.** Death and level-up messages normally show plain-text names. This makes those names clickable (whisper-ready) and colors them by class if the player is in your guild; otherwise silver or green.
-- **Compacts death/level-up messages into one line**, with a number of asterisks scaled to the player's level (one `*` per 10 levels) to show significance at a glance.
-- **Highlights keywords in chat** — things like WTS, LF2M, dungeon names (Stockades, Dire Maul, Deadmines, UBRS, GC), and role callouts like "Healer" or "2dps" — in Trade, General, and World/LFG channels.
-- **Guild death/level-up auto-announce**, with a secret switch so the addon doesn't spam the announcement for people who don't have it installed — they can still see it posted normally.
-- **`/gs <text>`** — searches the guild roster by name or officer/public note (e.g. `/gs alch` to find alchemists).
-- **`/run showrested()`** — prints current rested-XP bonus percentage.
-- **`/run deletetorches()`** — one-click deletes all "Dim Torch" items from your bags.
+*(The addon runs in pure Vanilla 1.12 Lua 5.0 mode when ClassicAPI is absent.)*
 
-## What changed vs. the original
+## Features
+- **Clickable, class-colored names in system messages:** Hardcore death, level-up, Immortal, and Inferno Challenge messages become compact, clickable (`|Hplayer:...`), and class-colored for guild members as well as non-guild players seen in target/mouseover/party/raid (or `C_PlayerCache`).
+- **Chat keyword highlighting:** Highlights LFG/LFM, WTS/WTB/WTT, dungeon/zone abbreviations (including Turtle WoW 1.17.2/1.18.x zones & world bosses), roles, and class names in World, Trade, General, LookingForGroup, Hardcore, and Guild channels while preserving item/player hyperlinks.
+- **Guild chat `[Name]` / `@Name` coloring:** Class-colors bracketed or `@`-mentioned player names at the start of guild messages.
+- **Guild search (`/gs <text>` / `/gsearch <text>`):** Searches guild member names, public notes, and officer notes (case-insensitive) and prints clickable player links.
+- **Saved settings & slash toggles (`/tcc`):** Persists lightweight boolean toggles (`TurtleChatColorsDB`) for keyword highlighting, HC formatting, `RIP :(` suffix, and AH sold sound.
 
-Two correctness/performance fixes, both confined to `TurtleChatColors.lua`:
+## What Was Fixed / Improved
+- **Fixed Lua 5.0 `string.gmatch` crash on load:** Replaced all 8 `string.gmatch` calls with Lua 5.0 `string.gfind`.
+- **Fixed `/gs` (`GShowGNInfo`) never displaying results:** Fixed `if level then` to `if hLevel then`, added `nil` guards on `nnote`/`onote` in `searchguild()`, switched to plain `string.find(..., 1, true)`, guarded `hClass`/`hZone` against `nil`, and removed the original author's personal hardcoded alt lists.
+- **Fixed Hardcore system message crashes & officer-note bugs:**
+  - Fixed `hNote_,oNote` typo in PvP and natural/burn/drown death blocks via `TCC_LookupGuildie`.
+  - Guarded `strsub` and `string.find(...) > 15` against `nil` / `"??"` offsets, and moved `hLevel == 60` check after `hLevel` is parsed.
+- **Fixed `/who` results being hidden:** Removed unconditional suppression of `"player ... total"` and `"[...] Level ... - ..."` system messages.
+- **Fixed `TCCHighlightStrs` hyperlink corruption & leading-separator word loss:** Protected hyperlinks before phrase replacement/word splitting, fixed the leading-separator off-by-one bug, and replaced ~450 per-word linear scans with O(1) hash lookups.
+- **Added session-only non-guild class learning (cross-faction safe, 0B SavedVariables):** Learns `englishClass` from `target`, `mouseover`, `party1..4`, `raid1..40`, plus optional `ClassicAPI` `C_PlayerCache`.
+- **Added `TurtleChatColorsDB` toggles & synced version (`1.7`):** Added `/tcc highlight`, `/tcc hc`, `/tcc rip`, `/tcc ahsound`, `/tcc status`, `/tcc dt`, `/tcc rested`, and `/tcc gs <text>`.
 
-### 1. Name/level cache was scanned linearly instead of indexed directly
+## Usage
+- `/gs <text>` (or `/gsearch`, `/searchguild`, `/guildsearch`, `/gsrc`, `/gsrch`, `/searchg`) — Search guild members and notes.
+- `/tcc highlight` — Toggle keyword highlighting.
+- `/tcc hc` — Toggle HC death/level-up formatting.
+- `/tcc rip` — Toggle `RIP :(` suffix on HC deaths.
+- `/tcc ahsound` — Toggle sound on AH sale.
+- `/tcc status` — Show current settings and `C_PlayerCache` status.
+- `/tcc dt` — Delete all `Dim Torch` items from bags.
+- `/tcc rested` — Show current rested XP percentage.
+- `/tcc gs <text>` — Same as `/gs <text>`.
 
-`TurtleChatColors_Names` and `TurtleChatColors_Level` are saved as proper name-keyed tables (`TurtleChatColors_Names[name] = color`), but were *read* by looping over every entry and comparing names one by one:
-```lua
-for name, color in TurtleChatColors_Names do
-  if name == arg2 then ... end
-end
-```
-This ran on every chat message the addon processes, and got slower the longer you played as more names accumulated in the cache. Changed to a direct table lookup: `TurtleChatColors_Names[arg2]`.
-
-**Effect:** O(names seen this session) → O(1), on every processed message, for the life of the session.
-
-### 2. Guild roster was scanned 2–3× per message for the same name
-
-`GetGuildMemberInfo()` does a full scan over every guild member. Six message-handling blocks (PvE death, PvP death, environmental death, level-up, the "Immortal" message, the "Inferno Challenge" message) each called it once to get the player's info, then called it **again** a few lines later just to re-check guild membership for the exact same name — with nothing having changed in between. Now each block scans once, caches the result, and reuses it.
-
-**Effect:** cuts guild-roster scans per message from 2–3 down to 1 (2 only on the rare retry path). On a server with frequent death messages and a large guild roster, this was the single most expensive repeated operation in the addon, and almost all of it was pure duplication.
-
-### Bonus: a real bug fixed along the way
-
-One of the six blocks had:
-```lua
-level,hClass,hZone,hNote_,oNote = GetGuildMemberInfo(hName)
-```
-— `hNote_` instead of `hNote`, missing a placeholder for the `online` return value. `GetGuildMemberInfo` returns six values (`level, class, zone, note, online, onote`), so this line silently put the player's **online status** into `oNote` — the variable actually displayed as the officer note — whenever the retry branch wasn't hit. This is very likely why a third redundant call existed at all: an undocumented workaround that re-fetched the values correctly afterward. Fixed the argument list directly, which made that workaround call unnecessary, so it was removed instead of patched around.
-
-**Effect:** the "reached level X in Hardcore" message's officer-note display now actually shows the officer note instead of an online/offline flag, for anyone found on the first lookup (the common case).
-
-## Verification
-
-- Simulated the guild-roster caching against a mock roster across "found immediately," "found via retry," and "not found" cases — identical results to the original in every case, with half the scan count.
-- Reapplying the change to a clean copy of the original file reproduces the shipped file exactly, byte for byte.
-- Not tested in a live client — verification above is static/simulated only.
-
-## Files changed
-
-```
-TurtleChatColors.lua   (TurtleChatColors_ClassData, and 6 message-handling blocks)
-```
+## Credits & License
+- Original addon: [DaMaGepyHUN/TurtleChatColors](https://github.com/DaMaGepyHUN/TurtleChatColors)
+- License: Same as original addon.

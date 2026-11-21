@@ -3,9 +3,16 @@
 --- alt+0177 = �  (+-)
 --- damagepyhun@gmail.com
 
-TurtleChatColorsVer = 1.31
+TurtleChatColorsVer = 1.7
 local gspecial = false
 local tccGuildBrackets = 1
+local HAS_CAPI_PLAYERCACHE = false
+local TCC_DEFAULTS = {
+	highlight = true,
+	hc = true,
+	rip = false,
+	ahsound = true,
+}
 local CLORANGE = "|cFFEEDD55"
 local CDYELLOW = "|cFFC9CC00"
 local CGUILD = "|cFF3CE13F"
@@ -54,16 +61,19 @@ CSV=CSV..",feral druid=FeralDruid,resto druid=RestoDruid,combat log=CombatLog,ar
 CSV=CSV..",princess run=princess-run,maraudon princess run=Maraudon:Princess-run,leveling guild=leveling-Guild,escort quest=escort-quest,guild leader=GuildLeader,guild invite=Guild-invite,repair bot=RepairBot"
 CSV=CSV..",emerald sanctum=EmeraldSanctum,guild charter=Guild-charter,raid times=raid-times,honorable kill=HonorableKill,burning crusade=BurningCrusade,classic wow=ClassicWoW,world pvp=world-PvP"
 CSV=CSV..",server first=ServerFirst,corpse camp=corpse-camp,ninja loot=ninjaloot,tarren mill=TarrenMill,tauren mill=TarrenMill,arms warrior=arms-warrior"
+CSV=CSV..",stormwrought ruins=StormwroughtRuins,grim batol=GrimBatol,tel abim=Tel'Abim"
 local cPos,chReplace1,chReplace2,cp1,cp2 = nil,{},{};  
-for part in string.gmatch(CSV, "([^,]+)") do cPos=strfind(part,"="); 
+for part in string.gfind(CSV, "([^,]+)") do cPos=strfind(part,"="); 
 	if cPos then cp1=strsub(part,1,cPos-1); cp2=strsub(part,cPos+1);
-		if cp1~="" and cp2~="" then table.insert(chReplace1,strsub(part,1,cPos-1)); table.insert(chReplace2,strsub(part,cPos+1)) end end end
+		if cp1~="" and cp2~="" then table.insert(chReplace1,cp1); table.insert(chReplace2,cp2) end end end
 
 CSV = "lf,lfm,lfg,lf1m,lf2m,lf3m,lf4m,wtb,buying,wts,selling,wtt,brd,lbrs,ubrs,bwl,zg,zf,dmw,dme,dmn,epl,wpl,stv,sm,hfq,aq,aq20,aq40,mc,dmf,dps,rdps,f,twow,sw,bs,av,wsg"
-local chatUP = {}; for part in string.gmatch(CSV, "([^,]+)") do if part~="" then table.insert(chatUP, part) end end -- convert to uppercase before any detection
+local chatUP = {}; local chatUPMap = {};
+for part in string.gfind(CSV, "([^,]+)") do if part~="" then table.insert(chatUP, part); chatUPMap[part] = true end end -- convert to uppercase before any detection
 
 CSV = "ES,BB,BM,FARM,QUEST,ARM,AH,IF,SS,TM";
-local chLocBig   = {};  for part in string.gmatch(CSV, "([^,]+)") do if part~="" then table.insert(chLocBig, part) end end
+local chLocBig = {}; local chLocBigMap = {};
+for part in string.gfind(CSV, "([^,]+)") do if part~="" then table.insert(chLocBig, part); chLocBigMap[part] = true end end
 
 CSV = "elites,elite,lochmodan,redridge,wetlands,wetland,gbase,guildbase,gbank,guildbank,dmf,stv,wpl,blackmorass,morass,westfall,arathi,mulgore,hogger,alah'thalas,dragonmawretreat,dr,karacrypt,sml,sma,smc,smg"
 CSV=CSV..",sw,stormwind,ironforge,darnassus,darna,darn,undercity,uc,thunderbluff,tb,orgrimmar,orgri,org,ogri,sw:gates,goldshire,southshore,tarrenmill,jintha'alor,ubers,barrens,theramore,northshire"
@@ -74,41 +84,58 @@ CSV=CSV..",scarletmonastery,sm,graveyard,graveyards,gy,library,lib,cathedral,cat
 CSV=CSV..",hfq,hateforgequarry,hateforge,scholomance,scholo,sholo,stratholme,strath,strat,ud,strat:ud,live,brm,brd,arena,brd:princess,lbrs,ubrs,rend,diremaul,dm,dme,dm:e,dmn,dm:n,dmw,dm:w,dm:,dm:east,dm:north,dm:west,tribute,trib,direm"
 CSV=CSV..",karazhan,kara,kara5,kara10,kara20,kara40,zulgurub,zul'gurub,zg,onyxia,kazzak,ony,nefarian,nefa,hyjal,emeraldsanctum,stormwrought,ungoro"
 CSV=CSV..",moltencore,mc,blackwinglair,bwl,ahn'qiraj,ahnqiraj,aq,aq20,aq40,naxxramas,naxramas,naxx,nax"
-local chLocation = {};  for part in string.gmatch(CSV, "([^,]+)") do if part~="" then table.insert(chLocation, part) end end
+CSV=CSV..",kc,swr,stormwroughtruins,balor,grimbatol,telabim,tel'abim,timbermaw"
+local chLocation = {};  for part in string.gfind(CSV, "([^,]+)") do if part~="" then table.insert(chLocation, part) end end
 local CLOCATION = "|cFFEEFFAA" -- LGreen
 
 CSV = "tank,tanks,dps,dd,rdpsmt,ot,offtank,maintank,1heal,1healer,1tank,1dps,2dps,3dps,escort,healer,healers,heal,healz,heals,fullrun,full-run,last-spot,qs,questrun,quest-run,xp-farm,xp-run,quest-runs,xp-runs,wanted:"
 CSV=CSV..",elite-quest,elite-quests,aoe-runs,aoe-run,aoe,aoe-farm,aoe-farming,emp-run,emperor,repu-run,repu-runs,lotus,eels,petri,middleman,middle-man,7d,emp,xp,experience,jailbreak,gm,gm's,need:all,caster,congrats,congratz,gratz,grats,grat"
 CSV=CSV..",enchanter,enchanting,enchants,ench,tailor,blacksmith,bs,alch,alchemist,crafter,questline,lockboxes,lockbox,need:mt,need:ot,transmute,fountain,turtle-mount,arcanite-transmute,jc,jewelcrafter,jcer,escort-quest,engineer,engi,leatherworker,lw"
-CSV=CSV..",seller,pug,ranged-dps,melee-dps,nessingwary"
-local chGreen = {}; for part in string.gmatch(CSV, "([^,]+)") do if part~="" then table.insert(chGreen, part) end end
+CSV=CSV..",seller,pug,ranged-dps,melee-dps,nessingwary,survival,jewelcrafting"
+local chGreen = {}; for part in string.gfind(CSV, "([^,]+)") do if part~="" then table.insert(chGreen, part) end end
 local CROLEGREEN = "|cFFB8E800" -- YellowyGreen
 
 CSV = "lava,lava-run,lava-runs,hc,hcs,hardcore,hardcores,inferno,immortal,rip,f,wtf,pvp,wpvp,showtooltip,nohelf,:nohelf,afk,dnd,oom,<AFK>,mailbox,pm,pst,w,retail,dkp,dkps,epgp,addons,addon,cooking,firstaid"
 CSV=CSV..",bg,battleground,battlegrounds,alteracvalley,av,wsg,ab,arathibasin,warsonggulch,warsong,twink,twinks,battlemasters,battlemaster,horde,combatlog,stitches,oops,nvm,hk,honorablekill,rppvp,sv"
 CSV=CSV..",spam,spamming,reported,ignore,ignoring,bot,bots,lunatic,lunatics,warmode,gank,ganker,gankers,ganking,ganked,lag,lags,lagging,disconnect,disconnecting,disconnects,cod,nerfed,bugged,invite,inv"
 CSV=CSV..",scam,scammer,scamming,world-pvp,dmg,corpse-camp,camping,corpse,devilsaur,ninjaloot,ninjalooter,ninjad,unseen,mods,offline,toxic,def,defense,hr"
-local chRed = {}; for part in string.gmatch(CSV, "([^,]+)") do if part~="" then table.insert(chRed, part) end end
+CSV=CSV..",worldboss,azuregos,emeriss,lethon,taerar,ysondre"
+local chRed = {}; for part in string.gfind(CSV, "([^,]+)") do if part~="" then table.insert(chRed, part) end end
 local CLIGHTRED = "|cFFFF9999" -- LRed
 
 CSV = "lf,lfg,lfm,lf1,lf2,lf3,lf4,lf1m,lf2m,lf3m,lf4m,lf5m,lf6m,lf7m,lf8m,lf9m,lfw,eu,na,en,group,que,queue,opening,alliance,selling,vanillawow,port,portal,bigwigs,bigwig,trainer,trainers,server,servers,serverfirst"
 CSV=CSV..",summon,summons,sum,summ,summoning,recruiting,jed,project:ascension,ascension,epoch,project:epoch,devs,grp,party,dungeon,dung,dungeons,inviting,blizzard,blizz,fishing"
-local chBlue = {}; for part in string.gmatch(CSV, "([^,]+)") do if part~="" then table.insert(chBlue, part) end end
+local chBlue = {}; for part in string.gfind(CSV, "([^,]+)") do if part~="" then table.insert(chBlue, part) end end
 local CLFMBLUE = "|cFF66DDFF" -- Blue
 
 CSV = "wts,wtb,wtt,turtlewow,twow,guild,guildleader,github,guild-invite,leveling-guild,leveling-guilds,tent,tents,pve,macro,macros,google,wiki,SR,ambershire,nordanaar,vendor,vendors,bijou,bijous,raid,raids,raiding,raiders,gardening,rmt"
 CSV=CSV..",guild-charter,raid-times,fp,flightpath,flightpaths,rp,tmog,transmog,roleplay,roleplaying,roleplayer,rppve,tbc,wotlk,pandaria,draenor,cataclysm,burningcrusade,bc,vanilla,classicwow,repairbot,turtle,online,reputation,repu,rep"
 CSV=CSV..",achievement,attune,attunement,attuned,attu"
-local chLGreen = {}; for part in string.gmatch(CSV, "([^,]+)") do if part~="" then table.insert(chLGreen, part) end end
+local chLGreen = {}; for part in string.gfind(CSV, "([^,]+)") do if part~="" then table.insert(chLGreen, part) end end
 local CWTSGREEN = "|cFF77FF77" -- Green
 
-
-
-
-local acc1alts = {"Damagepy","Gepygnum","Gepybankhc","Frostgepy","Catmedic","Gungnumgepy","Gepy","Hotmedic","Gepybank","__"}
-local acc2alts = {"Coldgepy","Gnumage","Gepymage","Dragontamer","Gungepy","Magepy","Hungepy","Chillgepy","Minigepy","Gepygepy","__"}
-local acc3alts = {"Holymedic","Gepygepy","Treemedic","__"}
-local ketoalts = {"___","Bowenjoyer","Bucklepusher","Greenmarine","Hcengbanksix","Hcmedic","Hcmetal","Hcportals","Hctextiles","Ketotemic","Ketotemstan","Proxywar","Wandpusher","Wandzugger","___","___","___","___","___","___","___","___","___"}
+-- Build O(1) word-to-color lookup table for fast chat highlighting
+local chWordColor = {}
+local function TCC_AddWordColors(list, color)
+	for i = 1, table.getn(list) do
+		local w = strlower(list[i])
+		if not chWordColor[w] then chWordColor[w] = color end
+	end
+end
+TCC_AddWordColors(chLocation, CLOCATION)
+TCC_AddWordColors(chGreen, CROLEGREEN)
+TCC_AddWordColors(chRed, CLIGHTRED)
+TCC_AddWordColors(chBlue, CLFMBLUE)
+TCC_AddWordColors(chLGreen, CWTSGREEN)
+TCC_AddWordColors({"mage","mages","frostmage","frostmages","firemage","firemages"}, "|cff69ccf0")
+TCC_AddWordColors({"warlock","warlocks","locks"}, "|cff9482c9")
+TCC_AddWordColors({"priest","priests","holypriests"}, "|cffffffff")
+TCC_AddWordColors({"druid","druids","restodruid","restodruids","feraldruid","feraldruids","drood","droods","boomkin","boomkins","moonkins","moonkin","orange","oranges"}, "|cffff7d0a")
+TCC_AddWordColors({"shaman","shamans"}, "|cff0070de")
+TCC_AddWordColors({"paladin","paladins","retri","retpal","retpala","pala","palas"}, "|cfff58cba")
+TCC_AddWordColors({"rogue","rogues","rouge"}, "|cfffff569")
+TCC_AddWordColors({"hunter","hunters","huntard","hunt"}, "|cffabd473")
+TCC_AddWordColors({"warrior","warriors","warrs","prot","fury","arms-warrior"}, "|cffc79c6e")
 		
 function gkiir(kirtxt) if kirtxt then DEFAULT_CHAT_FRAME:AddMessage(CSTART..CMYCOLOR..kirtxt..CEND); end end
 function DCFmsg(dcftxt) if dcftxt then DEFAULT_CHAT_FRAME:AddMessage(dcftxt); end end
@@ -120,92 +147,128 @@ DCFmsg(CROLEGREEN.."TurtleChatColors loaded "..CYELLOW..TCCcount..CROLEGREEN.." 
 
 
 
+local tccSepMap = {}
+do
+	local seps = " .,?!;/()+=@&#*"
+	for i = 1, strlen(seps) do
+		tccSepMap[strsub(seps, i, i)] = true
+	end
+end
+
+local tccLinks = {}
+local tccStxt = {}
+local tccWtxt = {}
+
 function TCCHighlightStrs (message)
   if (message ~= "") and (message ~= nil) then
-	if string.upper(strsub(message,-2))==":(" then message=strsub(message,1,-3)..CLRED..":("
-	elseif string.upper(message)=="GZ" or string.upper(message)=="GZ!" then message=CWTSGREEN..message
-	end
-	
-	-- Replaces in original string, before word-splitting
+	if string.upper(message)=="GZ" or string.upper(message)=="GZ!" then return CWTSGREEN..message.."|r" end
+
+	-- Protect hyperlinks (items, spells, players, quests, etc.) from phrase replacement & word splitting
+	local linkCount = 0
+	message = string.gsub(message, "(|c%x%x%x%x%x%x%x%x|H.-|h.-|h|r)", function(link)
+		linkCount = linkCount + 1
+		tccLinks[linkCount] = link
+		return "\1TCCLINK"..linkCount.."\1"
+	end)
+	message = string.gsub(message, "(|H.-|h.-|h)", function(link)
+		linkCount = linkCount + 1
+		tccLinks[linkCount] = link
+		return "\1TCCLINK"..linkCount.."\1"
+	end)
+
+	-- Replaces in original string, before word-splitting (plain text search)
 	local s,e
 	local lmessage = strlower(message)
-	for tcf = 1,table.getn(chReplace1) do 
-		s,e = strfind(lmessage, chReplace1[tcf])
-		if s and e then 
+	for tcf = 1,table.getn(chReplace1) do
+		s,e = strfind(lmessage, chReplace1[tcf], 1, true)
+		if s and e then
 			message = strsub(message,1,s-1)..chReplace2[tcf]..strsub(message,e+1);
-			s,e = strfind(strlower(message), chReplace1[tcf]) -- again (2x)
-			if s and e then message = strsub(message,1,s-1)..chReplace2[tcf]..strsub(message,e+1); end
-		end
-	end
-	
-	-- SPLIT: stxt[] / wtxt[]
-	local num = 0  -- number of words
-	local seps = " .,?!;/()+=@&#*"
-	local stxt, wtxt = {},{}
-	local sep,word,chr = "","",""				
-	if (message ~= "") and (message ~= nil) then
-		for i = 1, strlen(message) do
-			chr = strsub(message,i,i)
-			if IsIn(seps,chr) then	-- separator
-				if strlen(word)>0 then
-					wtxt[num] = word
-					num = num+1
-					word = ""
-					sep = ""
-				end
-				sep = sep..chr
-			else					-- WORD
-				if strlen(sep)>0 or i==1 then 
-					if i==1 then num = num+1 end
-					stxt[num] = sep
-					sep = ""
-					word = ""
-				end
-				word = word..chr
+			lmessage = strlower(message)
+			s,e = strfind(lmessage, chReplace1[tcf], 1, true) -- again (2x)
+			if s and e then
+				message = strsub(message,1,s-1)..chReplace2[tcf]..strsub(message,e+1);
+				lmessage = strlower(message)
 			end
 		end
-		if strlen(sep)>0 then stxt[num] = sep; num=num-1 
-		elseif strlen(word)>0 then wtxt[num] = word; stxt[num+1]="" end
-	end	
-	
-	-- PARSING word-by-word
-	for wrd = 1,num do 
-		seps = strlower(wtxt[wrd])
-		-- UPPERCASE some word 
-		for tcf = 1,table.getn(chatUP) do   if seps==chatUP[tcf] then wtxt[wrd]=strupper(wtxt[wrd]); end end
-		-- only highlight if exactly the same --> CLOCATION color
-		for tcf = 1,table.getn(chLocBig) do   if wtxt[wrd] == chLocBig[tcf] then wtxt[wrd] = CLOCATION..wtxt[wrd].."|r"; seps=""; end end
-		-- chLocation --> CLOCATION color
-		for tcf = 1,table.getn(chLocation) do   if seps == chLocation[tcf] then wtxt[wrd] = CLOCATION..wtxt[wrd].."|r";	end end
-		-- chGreen --> CROLEGREEN color
-		for tcf = 1,table.getn(chGreen) do   if seps == chGreen[tcf] then wtxt[wrd] = CROLEGREEN..wtxt[wrd].."|r"; end end
-		-- chRed --> CLIGHTRED color
-		for tcf = 1,table.getn(chRed) do   if seps == chRed[tcf] then wtxt[wrd] = CLIGHTRED..wtxt[wrd].."|r"; end end
-		-- chBlue --> CLFMBLUE color
-		for tcf = 1,table.getn(chBlue) do   if seps == chBlue[tcf] then wtxt[wrd] = CLFMBLUE..wtxt[wrd].."|r"; end end
-		-- chLGreen --> CWTSGREEN color
-		for tcf = 1,table.getn(chLGreen) do   if seps == chLGreen[tcf] then wtxt[wrd] = CWTSGREEN..wtxt[wrd].."|r"; end end
-		-- Classes
-		if seps=="mage" or seps=="mages" or seps=="frostmage" or seps=="frostmages"  or seps=="firemage" or seps=="firemages" then wtxt[wrd] = "|cff69ccf0"..wtxt[wrd].."|r"; end
-		if seps=="warlock" or seps=="warlocks" or seps=="locks" or wtxt[wrd]=="lock" then wtxt[wrd] = "|cff9482c9"..wtxt[wrd].."|r"; end
-		if seps=="priest" or seps=="priests" or seps=="holypriests" then wtxt[wrd] = "|cffffffff"..wtxt[wrd].."|r"; end
-		if seps=="druid" or seps=="druids" or seps=="restodruid" or seps=="restodruids" or seps=="feraldruid" or seps=="feraldruids" or seps=="drood" or seps=="droods" or seps=="boomkin" or seps=="boomkins" or seps=="moonkins" or seps=="moonkin" or seps=="orange" or seps=="oranges" then wtxt[wrd] = "|cffff7d0a"..wtxt[wrd].."|r"; end
-		if seps=="shaman" or seps=="shamans" then wtxt[wrd] = "|cff0070de"..wtxt[wrd].."|r"; end
-		if seps=="paladin" or seps=="paladins" or seps=="retri" or seps=="retpal" or seps=="retpala" or seps=="pala" or seps=="palas" then wtxt[wrd] = "|cfff58cba"..wtxt[wrd].."|r"; end
-		if seps=="rogue" or seps=="rogues" or seps=="rouge" then wtxt[wrd] = "|cfffff569"..wtxt[wrd].."|r"; end
-		if seps=="hunter" or seps=="hunters" or seps=="huntard" or seps=="hunt" then wtxt[wrd] = "|cffabd473"..wtxt[wrd].."|r"; end
-		if seps=="warrior" or seps=="warriors" or seps=="warrs" or seps=="prot" or seps=="fury" or seps=="arms-warrior" then wtxt[wrd] = "|cffc79c6e"..wtxt[wrd].."|r"; end
 	end
-	if wtxt[1] then
-		if strlen(wtxt[1])>3 and (strsub(strlower(wtxt[1]),1,3)=="wts" or strsub(strlower(wtxt[1]),1,3)=="wtb") and strsub(strlower(wtxt[1]),4,4)~=" " then wtxt[1] = CWTSGREEN..strupper(strsub(wtxt[1],1,3)).."|r "..strsub(wtxt[1],4); end end
+
+	-- SPLIT: tccStxt[1..num+1] / tccWtxt[1..num] (alternating sep, word, sep, ...)
+	local num = 0
+	local sep, word, chr = "", "", ""
+	local msglen = strlen(message)
+	for i = 1, msglen do
+		chr = strsub(message,i,i)
+		if tccSepMap[chr] then
+			if strlen(word) > 0 then
+				tccWtxt[num] = word
+				word = ""
+			end
+			sep = sep..chr
+		else
+			if strlen(word) == 0 then
+				num = num + 1
+				tccStxt[num] = sep
+				sep = ""
+			end
+			word = word..chr
+		end
+	end
+	if strlen(word) > 0 then
+		tccWtxt[num] = word
+		tccStxt[num+1] = ""
+	else
+		tccStxt[num+1] = sep
+	end
+
+	-- PARSING word-by-word (O(1) hash lookups)
+	local low, color
+	for wrd = 1, num do
+		low = strlower(tccWtxt[wrd])
+		if chatUPMap[low] then
+			tccWtxt[wrd] = strupper(tccWtxt[wrd])
+		end
+		if chLocBigMap[tccWtxt[wrd]] then
+			tccWtxt[wrd] = CLOCATION..tccWtxt[wrd].."|r"
+		else
+			color = chWordColor[low]
+			if not color and tccWtxt[wrd] == "lock" then
+				color = "|cff9482c9"
+			end
+			if color then
+				tccWtxt[wrd] = color..tccWtxt[wrd].."|r"
+			end
+		end
+	end
+	if num >= 1 and tccWtxt[1] then
+		local low1 = strlower(tccWtxt[1])
+		if strlen(tccWtxt[1])>3 and (strsub(low1,1,3)=="wts" or strsub(low1,1,3)=="wtb") and strsub(low1,4,4)~=" " then
+			tccWtxt[1] = CWTSGREEN..strupper(strsub(tccWtxt[1],1,3)).."|r "..strsub(tccWtxt[1],4)
+		end
+	end
 
 	-- Merge everything back together
-	message = ""; for i = 1,num do message = message..stxt[i]..wtxt[i] end message = message..stxt[num+1]		
+	message = tccStxt[1] or ""
+	for i = 1, num do
+		message = message..tccWtxt[i]..(tccStxt[i+1] or "")
+		tccWtxt[i] = nil
+		tccStxt[i] = nil
+	end
+	tccStxt[num+1] = nil
+
 	message = string.gsub(message, "%+%-", "\194\177");
 	message = string.gsub(message, "%-%+", "\194\177");
 	message = string.gsub(message, ":%(", CLRED..":%(|r");
 	message = string.gsub(message, "<AFK>", CLRED.."<AFK>|r");
-  end 
+
+	-- Restore protected hyperlinks
+	if linkCount > 0 then
+		message = string.gsub(message, "\1TCCLINK(%d+)\1", function(idx)
+			local i = tonumber(idx)
+			return (i and tccLinks[i]) or ""
+		end)
+		for i = 1, linkCount do tccLinks[i] = nil end
+	end
+  end
   return message
 end
 
@@ -222,36 +285,32 @@ end
 
 
 
-function CheckIfGAnn() -- My personal announcement... if I'm online on both acc, then only one of them will announce to the guild
-	local gann = false
-	if gspecial then
-		local myname = UnitName("player")
-		local curacc = 0
-		local acc1,acc2,acc3 = false,false,false;
-		gann = true		
-		for acchk = 1,table.getn(acc1alts) do 
-			if acc1alts[acchk]==myname then curacc=1; end
-			local _,_,_,_,online = GetGuildMemberInfo(acc1alts[acchk]);	if online then acc1 = acchk; end
-		end		
-		for acchk = 1,table.getn(acc2alts) do 
-			if acc2alts[acchk]==myname then curacc=2; end; 
-			local _,_,_,_,online = GetGuildMemberInfo(acc2alts[acchk]);	if online then acc2 = acchk; end
-		end
-		for acchk = 1,table.getn(acc3alts) do 
-			if acc3alts[acchk]==myname then curacc=3; end; 
-			local _,_,_,_,online = GetGuildMemberInfo(acc3alts[acchk]);	if online then acc3 = acchk; end
-		end
-		if curacc==1 then gann=true else gann=false end
-		if curacc==2 and (acc1==false) then gann=true else gann=false end
-		if curacc==3 and (acc1==false and acc2==false) then gann=true else gann=false end
-		--[[
-		if acc1 then gkiir("Acc1: "..acc1alts[acc1]) end
-		if acc2 then gkiir("Acc2: "..acc2alts[acc2]) end
-		gkiir("I am on acc "..curacc)
-		if gann then gkiir("GAnn: ON") else gkiir("GAnn: --") end
-		]]
+function CheckIfGAnn()
+	return false
+end
+
+local function TCC_LearnUnit(unit)
+	if not UnitExists(unit) or not UnitIsPlayer(unit) then return end
+	local name = UnitName(unit)
+	if not name or name == "" or name == UNKNOWN then return end
+	local _, engClass = UnitClass(unit)
+	if engClass and engClass ~= "" then
+		TurtleChatColors_ClassData(name, engClass, UnitLevel(unit))
 	end
-	return gann
+end
+
+local function TCC_GetKnownClassColor(hName, parsedLevel)
+	if not hName or hName == "" then return CLGRAY end
+	local color = TurtleChatColors_ClassData(string.upper(hName))
+	if color and color ~= "" then return color end
+	if HAS_CAPI_PLAYERCACHE then
+		local _, cClass = C_PlayerCache.GetPlayerInfoByName(hName)
+		if cClass and cClass ~= "" then
+			TurtleChatColors_ClassData(hName, cClass, parsedLevel)
+			return TurtleChatColors_GetClassColor(string.upper(cClass))
+		end
+	end
+	return CLGRAY
 end
 
 function TurtleChangeGuildChat (message)
@@ -269,7 +328,6 @@ function TurtleChangeGuildChat (message)
 		local hName,gname,i
 		if (a and c and a<3 and b<c) then hName = strsub(message,b+1,c-1) else hName = strsub(message,f+1,g-1); end
 		gname = hName
-		gReadRoster();
 		i = string.find(gname," "); if i then gname=strsub(gname,1,i-1) end
 		i = string.find(gname,"%("); if i then gname=strsub(gname,1,i-1) end
 		i = string.find(gname,"/"); if i then gname=strsub(gname,1,i-1) end		
@@ -279,15 +337,34 @@ function TurtleChangeGuildChat (message)
 		if level then 
 			if not hClass then hClass=""; end
 			hColor = TurtleChatColors_GetClassColor(string.upper(hClass));
+		else
+			hColor = TCC_GetKnownClassColor(gname, nil)
 		end
 		if (a and c and a<3 and b<c) then message = "["..hColor..hName.."|r]"..strsub(message,d+1);
 									 else message = "@"..hColor..hName.."|r"..strsub(message,h); end
 	end
-	message = TCCHighlightStrs(message)
+	if not TurtleChatColorsDB or TurtleChatColorsDB.highlight then
+		message = TCCHighlightStrs(message)
+	end
 	return message
 end
 
 
+
+local function TCC_LookupGuildie(hName, parsedLevel)
+	local level, hClass, hZone, hNote, _, oNote = GetGuildMemberInfo(hName)
+	local tccGuildie = (level ~= nil)
+	if not level then level = parsedLevel end
+	if not level then
+		_, level = TurtleChatColors_ClassData(string.upper(hName))
+		if level then
+			gReadRoster()
+			level, hClass, hZone, hNote, _, oNote = GetGuildMemberInfo(hName)
+			tccGuildie = (level ~= nil)
+		end
+	end
+	return level, hClass, hZone, hNote, oNote, tccGuildie
+end
 
 function TurtleChangeSystem (message)	-- special characters (must escape with %):   ( ) . % + - * ? [ ^ $
 	local wasokk = false;
@@ -295,45 +372,39 @@ function TurtleChangeSystem (message)	-- special characters (must escape with %)
 	if message then	
 		local a,b,c,d,e,f,g,h
 		local HCstars=1
-		local color, level,   hName,hNameLink, hLevel, hClass, hColor,   hKiller, hKillerLvl,  hZone, hNote, oNote, hZoneCut;
+		local level, hName, hNameLink, hLevel, hClass, hColor, hKiller, hKillerLvl, hZone, hNote, oNote, hZoneCut, tccGuildie;
+		local hcEnabled = (not TurtleChatColorsDB) or TurtleChatColorsDB.hc
 		
-		if strsub(message,1,9)=="A tragedy" then 
-			gReadRoster();
+		if hcEnabled and strsub(message,1,9)=="A tragedy" then 
 			if not (string.find(message," natural") or string.find(message," burned") or string.find(message," drowned") or string.find(message,"in PvP")) then -- MOB death
 			-- A tragedy has occurred. Hardcore/Inferno character XXX (level NN) has fallen to YY1 YY2 (level 37) in ZZZ. May this sacrifice not be forgotten. --
 				hLevel=1;
 				_,a = string.find(message," character ");
 				b,f = string.find(message," %(level ");
 				g,_ = string.find(message,"%) has fallen to");
+				if not (a and b and f and g) then return CYELLOW..message end
 				hName = strsub(message,a+1,b-1);
 				hNameLink = "|Hplayer:"..hName.."|h"..string.upper(hName).."|h"
 				_,a = string.find(message,"fallen to ");
 				b,c = string.find(message," %(level ",f);
 				d,e = string.find(message,"%) in ");
 				h,_ = string.find(message,". May");
-				if e and h then hZoneCut = strsub(message,e+1,h-1) end
 				if f and g then	hLevel = tonumber(strsub(message,f+1,g-1));	end
 				if hLevel==60 or hLevel=="60" then h,_ = string.find(message,". They"); end
-				if not h then h="??"; end
+				if e and h then hZoneCut = strsub(message,e+1,h-1) end
 				if a and b and c and d then
 					hKiller = strsub(message,a+1,b-1);
 					hKillerLvl = tonumber(strsub(message,c+1,d-1));
 					if not (hKiller and hKillerLvl) then gkiir("ERROR!  hKiller / hKillerLvl = nil") end
-					--_,a = string.find(message," at level ");
-					--b,_ = string.find(message,". May this");
-					--hLevel = tonumber(strsub(message,a+1,b-1));
 				else hKiller="??"; hKillerLvl="?"; end
-				level,hClass,hZone,hNote,_,oNote = GetGuildMemberInfo(hName)
-				local tccGuildie = (level ~= nil) -- PERF: cache guild-membership so we don't re-scan the whole roster below for the same name
-				if not level then level=hLevel; end
-				if not level then _,level = TurtleChatColors_ClassData(string.upper(hName)); if level then gReadRoster(); level,hClass,hZone,hNote,_,oNote = GetGuildMemberInfo(hName); tccGuildie = (level ~= nil); end end -- retry if not in guild
-				if level and e and h then -- is in the guild, can get more info (class, location)
-					if h~="??" then 
-						if not hZone or hZone=="" then hZone = strsub(message,e+1,h-1); end	
-					end			
+				level, hClass, hZone, hNote, oNote, tccGuildie = TCC_LookupGuildie(hName, hLevel)
+				if tccGuildie and e and h then -- is in the guild, can get more info (class, location)
+					if not hZone or hZone=="" then hZone = strsub(message,e+1,h-1); end
 					if not hClass then hClass=""; end
 					hColor = TurtleChatColors_GetClassColor(string.upper(hClass))
-				else hColor=CLGRAY; hClass=""; hNote=nil; end
+				else
+					hColor = TCC_GetKnownClassColor(hName, hLevel); hClass=""; hNote=nil;
+				end
 				if hZone==nil then hZone=hZoneCut end
 				if hZone==nil then hZone="??" elseif string.find(hZone,"\\'") then hZone = string.gsub(hZone, "\\'", "'") end
 				if hKillerLvl==nil then gkiir("ERROR! hKillerLvl nil"); hKillerLvl="?" end
@@ -354,7 +425,7 @@ function TurtleChangeSystem (message)	-- special characters (must escape with %)
 					message = "   "..CRED..CharChain("*",HCstars)..CYELLOW.."*"..CLRED.."HC Death"..CYELLOW.."*"..CRED..CharChain("*",HCstars)..":  "..hColor..hNameLink..CGRAY.." ("..CWHITE..hLevel..CGRAY..") "..CLORANGE.."<< ";
 					message = message..CLLRED..hKiller..CDGRAY.." ("..CLRED..hKillerLvl..CDGRAY..") "..CLORANGE.."@ |cFFAA9999"..hZone
 					if gripmsg then message = message..grip; end
-					local rtarget="GUILD"; rtarget="hardcore";					
+					local rtarget="hardcore";					
 					if gspecial and hName~=UnitName("player") then 
 						if string.find(hKiller,"Tunnel Rat") then SendChatMessage("Tunnel rats rule!",rtarget);	end 
 					end
@@ -362,34 +433,33 @@ function TurtleChangeSystem (message)	-- special characters (must escape with %)
 				end
 			elseif string.find(message,"in PvP") then
 			-- A tragedy has occurred. Hardcore character XXX (level NN) has fallen in PvP to XXX (level NN) in ZZZ. May this sacrifice not be forgotten. --
-				--omessage = message;
+				local kLevel = 1
 				_,a = string.find(message," character ");
 				b,f = string.find(message," %(level ");
 				g,_ = string.find(message,"%) has fallen");
+				if not (a and b and f and g) then return CYELLOW..message end
 				hName = strsub(message,a+1,b-1);
 				hNameLink = "|Hplayer:"..hName.."|h"..string.upper(hName).."|h"
 				_,a = string.find(message,"in PvP to ");
 				b,c = string.find(message," %(level ",f);
 				d,e = string.find(message,"%) in ");
 				h,_ = string.find(message,". May");
+				if not h then h,_ = string.find(message,". They"); end
 				if e and h then hZoneCut = strsub(message,e+1,h-1) end
-				if not h then h,_ = string.find(message,". They"); if not h then h="??"; omessage=message; end; end
 				if f and g then	hLevel = tonumber(strsub(message,f+1,g-1));	end
 				if a and b and c and d then
 					hKiller = strsub(message,a+1,b-1);
 					kLevel = tonumber(strsub(message,c+1,d-1));
 					if not (hKiller and kLevel) then gkiir("ERROR!  hKiller / hLevel = nil"); kLevel=1; end
 				else hKiller="??"; kLevel=1; end
-				level,hClass,hZone,hNote_,oNote = GetGuildMemberInfo(hName)
-				local tccGuildie = (level ~= nil) -- PERF: cache guild-membership so we don't re-scan the whole roster below for the same name
-				if not level then level=hLevel; end
-				if not level then _,level = TurtleChatColors_ClassData(string.upper(hName)); if level then gReadRoster(); level,hClass,hZone,hNote,_,oNote = GetGuildMemberInfo(hName); tccGuildie = (level ~= nil); end end -- retry if not in guild
-				if level then -- is in the guild, can get more info (class, location)
-					if not hZone or hZone=="" then hZone = strsub(message,e+1,h-1); end					
+				level, hClass, hZone, hNote, oNote, tccGuildie = TCC_LookupGuildie(hName, hLevel)
+				if tccGuildie then -- is in the guild, can get more info (class, location)
+					if (not hZone or hZone=="") and e and h then hZone = strsub(message,e+1,h-1); end					
 					if hClass==nil then hClass=""; end
 					hColor = TurtleChatColors_GetClassColor( string.upper(hClass) );					
-				else hColor=CLGRAY; hClass=""; hNote=nil; end
+				else hColor=TCC_GetKnownClassColor(hName, hLevel); hClass=""; hNote=nil; end
 				if hLevel==nil then gkiir("ERROR! hLevel nil"); hLevel="?"; HCstars=1; else HCstars = math.floor(hLevel/10) end
+				if hZone==nil then hZone=hZoneCut end
 				if hZone==nil then hZone="??" elseif string.find(hZone,"\\'") then hZone = string.gsub(hZone, "\\'", "'") end
 				if hLevel=="?" or hLevel<10 then gkiir(CYELLOW..message);
 				elseif level and tccGuildie then -- a guildie
@@ -429,21 +499,19 @@ function TurtleChangeSystem (message)	-- special characters (must escape with %)
 						end
 					end
 				end
-				h,_ = string.find(message,". May");
-				if not h then h,_ = string.find(message,". They"); if not h then h="??"; omessage=message; end; end
-				if hLevel==60 or hLevel=="60" then h,_ = string.find(message,". They"); end
+				if not (a and b) then return CYELLOW..message end
 				hName = strsub(message,a+1,b-1);
 				hNameLink = "|Hplayer:"..hName.."|h"..string.upper(hName).."|h"
 				if f and g then	hLevel = tonumber(strsub(message,f+1,g-1));	else hLevel=1; end
-				level,hClass,hZone,hNote_,oNote = GetGuildMemberInfo(hName)
-				local tccGuildie = (level ~= nil) -- PERF: cache guild-membership so we don't re-scan the whole roster below for the same name
-				if not level then level=hLevel; end
-				if not level then _,level = TurtleChatColors_ClassData(string.upper(hName)); if level then gReadRoster(); level,hClass,hZone,hNote,_,oNote = GetGuildMemberInfo(hName); tccGuildie = (level ~= nil); end end -- retry if not in guild
-				if level then -- is in the guild, can get more info (class, location)
-					if not hZone or hZone=="" then hZone = strsub(message,e+1,h-1); end					
+				h,_ = string.find(message,". May");
+				if not h then h,_ = string.find(message,". They"); end
+				if hLevel==60 or hLevel=="60" then h,_ = string.find(message,". They"); end
+				level, hClass, hZone, hNote, oNote, tccGuildie = TCC_LookupGuildie(hName, hLevel)
+				if tccGuildie then -- is in the guild, can get more info (class, location)
+					if (not hZone or hZone=="") and e and h then hZone = strsub(message,e+1,h-1); end					
 					if not hClass then hClass=""; end
 					hColor = TurtleChatColors_GetClassColor( string.upper(hClass) );					
-				else hColor=CLGRAY; hClass=""; hNote=nil; end
+				else hColor=TCC_GetKnownClassColor(hName, hLevel); hClass=""; hNote=nil; end
 				if hLevel==nil then gkiir("ERROR! hLevel nil"); hLevel="?"; HCstars=1; else HCstars = math.floor(hLevel/10) end
 				if hZone==nil then hZone="??" elseif string.find(hZone,"\\'") then hZone = string.gsub(hZone, "\\'", "'") end
 				if hLevel=="?" or hLevel<10 then gkiir(CYELLOW..message);
@@ -466,20 +534,14 @@ function TurtleChangeSystem (message)	-- special characters (must escape with %)
 				message=omessage
 			end 
 		-- end of Tragedy :)
-		elseif (strsub(message,-8)=="ey face.") and (string.find(message,"Hardcore m")>15) then 
+		elseif hcEnabled and (strsub(message,-8)=="ey face.") and (string.find(message,"Hardcore m") or 0)>15 then 
 			-- XXX has reached level YYY in Hardcore mode! As they ascend towards immortality, their glory grows! However, so too does the danger they face.
-			gReadRoster();
 			local e,_ = string.find(message," has reached level ")
 			if e then 
 				hName = strsub(message,1,e-1)
 				hNameLink = "|Hplayer:"..hName.."|h"..string.upper(hName).."|h"
-				level,hClass,hZone,hNote,_,oNote = GetGuildMemberInfo(hName) -- FIX: was "hNote_,oNote" (missing placeholder for the 'online' return value), which silently put the online-status into oNote instead of the officer note whenever the retry below wasn't hit
-				local tccGuildie = (level ~= nil) -- PERF: cache guild-membership so we don't re-scan the whole roster below for the same name
-				if not level then 
-					_,level = TurtleChatColors_ClassData(string.upper(hName));
-					if level then gReadRoster(); level,hClass,hZone,hNote,_,oNote = GetGuildMemberInfo(hName); tccGuildie = (level ~= nil); end  -- retry if not in guild
-				end
-				if level then hColor = TurtleChatColors_GetClassColor( string.upper(hClass) ) else hColor=CLGRAY; hClass=""; hZone=""; hNote=""; end
+				level, hClass, hZone, hNote, oNote, tccGuildie = TCC_LookupGuildie(hName, nil)
+				if tccGuildie then hColor = TurtleChatColors_GetClassColor( string.upper(hClass or "") ) else hColor=TCC_GetKnownClassColor(hName, nil); hClass=""; hZone=""; hNote=""; end
 				_,a = string.find(message,"reached level ");
 				b,_ = string.find(message," in Hardcore");
 				if a and b then	
@@ -489,27 +551,23 @@ function TurtleChangeSystem (message)	-- special characters (must escape with %)
 				if hLevel then HCstars = math.floor(hLevel/10) else HCstars=1; end
 				if hLevel=="?" or hLevel<10 then gkiir(CYELLOW..message);
 				elseif level and tccGuildie then -- a guildie
-					message = "   "..CDGREEN..CharChain("*",HCstars)..hColor..hNameLink..CDGREEN..CharChain("*",HCstars)..CYELLOW.." has reached level "..CDGREEN.."*"..CWHITE..hLevel..CDGREEN.."*"..CYELLOW.." in Hardcore"..CDGREEN.." @ |cFFAA9999"..hZone..CYELLOW.." !";
+					message = "   "..CDGREEN..CharChain("*",HCstars)..hColor..hNameLink..CDGREEN..CharChain("*",HCstars)..CYELLOW.." has reached level "..CDGREEN.."*"..CWHITE..hLevel..CDGREEN.."*"..CYELLOW.." in Hardcore"..CDGREEN.." @ |cFFAA9999"..(hZone or "??")..CYELLOW.." !";
 					if oNote then message = message..CGRAY.." ("..oNote..")" end
 					if gspecial and hName~=UnitName("player") and CheckIfGAnn() then 
 						if hNote then hNote=CGRAY.." ("..hNote..")|r"; else hNote="" end 
 						if hLevel>=50 then SendChatMessage("GRATS on "..CBGRAY..hLevel.."|r "..hColor..hNameLink.."|r"..hNote..", almost there!","GUILD"); 
 						elseif hLevel>=20 then SendChatMessage("Grats on "..CBGRAY..hLevel.."|r "..hColor..hNameLink.."|r"..hNote.."!","GUILD"); end 
-						--else SendChatMessage("Grats!","GUILD"); end
-						--SendChatMessage("GZ, "..(60-hLevel).." more to go!","GUILD"); end
-					--else gkiir("guildie");
 					end
 					wasokk=true;
 				else -- not in guild
 					message = "   "..CDGREEN..CharChain("*",HCstars)..hColor..hNameLink..CDGREEN..CharChain("*",HCstars)..CYELLOW.." has reached level "..CDGREEN.."*"..CWHITE..hLevel..CDGREEN.."*"..CYELLOW.." in Hardcore!"
 					wasokk=true;
 				end
-			else -- unknown death cause
+			else -- unknown message format
 				message=omessage
 			end	
-		elseif (strsub(message,-9)=="Immortal!") then 
+		elseif hcEnabled and (strsub(message,-9)=="Immortal!") then 
 			-- XXX has transcended death and reached level 60 on Hardcore mode without dying once! XXX shall henceforth be known as the Immortal! --
-			gReadRoster();
 			a,_ = string.find(message," has transc");
 			_,b = string.find(message,"reached level ");
 			c,_ = string.find(message," on Hardcore");
@@ -518,11 +576,9 @@ function TurtleChangeSystem (message)	-- special characters (must escape with %)
 				hNameLink = "|Hplayer:"..hName.."|h"..string.upper(hName).."|h"
 				hLevel = tonumber(strsub(message,b+1,c-1));
 				if not hLevel then gkiir("ERROR!  hLevel = nil"); hLevel=60; end
-				level,hClass,hZone,hNote,_,oNote = GetGuildMemberInfo(hName)				
-				local tccGuildie = (level ~= nil) -- PERF: cache guild-membership so we don't re-scan the whole roster below for the same name
-				if not level then _,level = TurtleChatColors_ClassData(string.upper(hName)); if level then gReadRoster(); level,hClass,hZone,hNote,_,oNote = GetGuildMemberInfo(hName); tccGuildie = (level ~= nil); end end -- retry if not in guild
+				level, hClass, hZone, hNote, oNote, tccGuildie = TCC_LookupGuildie(hName, hLevel)
 				if hNote then hNote=CGRAY.." ("..hNote..")|r"; else hNote="" end 
-				if level then hColor = TurtleChatColors_GetClassColor( string.upper(hClass) ) else hColor=CLGRAY; hClass=""; hZone=""; end
+				if tccGuildie then hColor = TurtleChatColors_GetClassColor( string.upper(hClass or "") ) else hColor=TCC_GetKnownClassColor(hName, hLevel); hClass=""; hZone=""; end
 				message = "   "..CDGREEN..CharChain("*",6)..hColor..hNameLink..CDGREEN..CharChain("*",6)..CYELLOW.." has transcended death and reached level "..CDGREEN.."*"..CWHITE..hLevel..CDGREEN.."*"..CYELLOW.." on Hardcore mode without dying once! ";
 				message = message..hColor..hName..CLORANGE.." shall henceforth be known as the "..CLGREEN.."IMMORTAL"..CLORANGE.." !";
 				if level and gspecial and CheckIfGAnn() then 
@@ -530,18 +586,15 @@ function TurtleChangeSystem (message)	-- special characters (must escape with %)
 				end
 				wasokk=true;
 			end 
-		elseif (strsub(message,-13)=="no Challenge!") then 
+		elseif hcEnabled and (strsub(message,-13)=="no Challenge!") then 
 			-- XXX has laughed in the face of death in the Hardcore challenge. XXX has begun the Inferno Challenge! --
-			gReadRoster();
 			a,_ = string.find(message," has laugh");
 			if a then
 				hName = strsub(message,1,a-1)
 				hNameLink = "|Hplayer:"..hName.."|h"..string.upper(hName).."|h"
-				level,hClass,hZone,hNote,_,oNote = GetGuildMemberInfo(hName)
-				local tccGuildie = (level ~= nil) -- PERF: cache guild-membership so we don't re-scan the whole roster below for the same name
+				level, hClass, hZone, hNote, oNote, tccGuildie = TCC_LookupGuildie(hName, nil)
 				if hNote then hNote=CGRAY.." ("..hNote..")|r"; else hNote="" end 
-				if not level then _,level = TurtleChatColors_ClassData(string.upper(hName)); if level then gReadRoster(); level,hClass,hZone = GetGuildMemberInfo(hName); tccGuildie = (level ~= nil); end end -- retry if not in guild
-				if level then hColor = TurtleChatColors_GetClassColor( string.upper(hClass) ) else hColor=CLGRAY; hClass=""; hZone=""; end
+				if tccGuildie then hColor = TurtleChatColors_GetClassColor( string.upper(hClass or "") ) else hColor=TCC_GetKnownClassColor(hName, nil); hClass=""; hZone=""; end
 				message = "   "..CDGREEN..CharChain("*",6)..hColor..hNameLink..CDGREEN..CharChain("*",6)..CYELLOW.." has laughed in the face of death in the "..CLRED.."Hardcore challenge"..CYELLOW..", and has begun the "..CRED.."INFERNO Challenge"..CYELLOW.."!";
 				if level and gspecial and CheckIfGAnn() then 
 					if tccGuildie and hName~=UnitName("player") then SendChatMessage("CONGRATULATIONS "..hColor..hNameLink.."|r"..hNote.." on "..CWHITE.."60|r!","GUILD"); end
@@ -556,18 +609,17 @@ function TurtleChangeSystem (message)	-- special characters (must escape with %)
 			end
 			showrested(1) -- %
 			wasokk=true
-		elseif string.find(message,"player") and strsub(message,-5)=="total" then message=nil; wasokk=true;
-		elseif string.find(message,"%[") and string.find(message," Level") and string.find(message," - ") then message=nil; wasokk=true;
 		elseif (strsub(message,1,15)=="Your auction of") and (strsub(message,-5)=="sold.") then 
 			_,a = string.find(message,"auction of");
 			b,_ = string.find(message,"sold.");
-			hName = strsub(message,a+2,b-2)
-			--gkiir("'"..hName.."'")	
-			--message = CGREEN.."*|r"..string.gsub(message, hName, CWHITE..hName.."|r"); 
-			message = "   "..CYELLOW..strsub(message,1,a+1)..CGREEN.."*"..CWHITE..hName..CGREEN.."*"..CYELLOW..strsub(message,b-1)
-			wasokk=true; 
-			--PlaySound("AuctionWindowOpen")
-			PlaySound("AuctionWindowClose")
+			if a and b then
+				hName = strsub(message,a+2,b-2)
+				message = "   "..CYELLOW..strsub(message,1,a+1)..CGREEN.."*"..CWHITE..hName..CGREEN.."*"..CYELLOW..strsub(message,b-1)
+				if not TurtleChatColorsDB or TurtleChatColorsDB.ahsound then
+					PlaySound("AuctionWindowClose")
+				end
+			end
+			wasokk=true;
 		else wasokk=true;
 			message = CYELLOW..message;
 		end	
@@ -579,10 +631,11 @@ end
 
 
 function showrested(sr)
-	p="player";
-	x=UnitXP(p);
-	m=UnitXPMax(p);
-	r=GetXPExhaustion();  -- /run DEFAULT_CHAT_FRAME:AddMessage( (math.floor((GetXPExhaustion()*1000)/(UnitXPMax("player")*1.5))/10).." percent rested");
+	local p="player";
+	local x=UnitXP(p);
+	local m=UnitXPMax(p);
+	local r=GetXPExhaustion();  -- /run DEFAULT_CHAT_FRAME:AddMessage( (math.floor((GetXPExhaustion()*1000)/(UnitXPMax("player")*1.5))/10).." percent rested");
+	local t
 	if -1==(r or -1) then t=CLRED.."You are not rested." 
 	else t="|cFF9999FFRested: "..CWHITE..(math.floor((r*1000)/(m*1.5))/10)..CGRAY.."%";end;
 	if sr then t=t.."            "..CDGRAY.."macro:  "..CLGRAY.."/run showrested()" end
@@ -595,17 +648,13 @@ end
 
 --MACRO: /run for b=0,4 do if GetBagName(b) then for s=GetContainerNumSlots(b),1,-1 do if GetContainerItemLink(b,s) then if string.find(GetContainerItemLink(b,s),"Dim Torch") then PickupContainerItem(b,s); DeleteCursorItem() end end end end end
 function deletetorches() -- Deletes all Torch from the inventory when lvling survival from 1..50
-	local gshardbag = -1;
-    local gshardslot= 0;
-	if endbag==nil then endbag=0 end
     for bag=0,4 do
         if (GetBagName(bag)~=nil) then
             for slot=GetContainerNumSlots(bag),1,-1 do
-				if (GetContainerItemLink(bag,slot)) then
-			        if (string.find(GetContainerItemLink(bag,slot), "Dim Torch")) then
-						PickupContainerItem(bag,slot); DeleteCursorItem()
-					end
-			    end				
+				local link = GetContainerItemLink(bag,slot)
+				if (link and string.find(link, "Dim Torch")) then
+					PickupContainerItem(bag,slot); DeleteCursorItem()
+				end
             end
         end
     end
@@ -620,28 +669,39 @@ end
 
 
 
+local guildRosterCache = {}
+local guildRosterReady = false
+
 function gReadRoster()
+	for k in pairs(guildRosterCache) do guildRosterCache[k] = nil end
 	local numGuild = GetNumGuildMembers();
 	for i = 1, numGuild do
-		local name,_,_,level,class = GetGuildRosterInfo(i);
-		if( class and name ) then TurtleChatColors_ClassData(name, class, level); end
+		local name,_,_,level,class,zone,nnote,onote,online = GetGuildRosterInfo(i);
+		if name then
+			if onote == "" then onote = nil end
+			if nnote == "" then nnote = nil end
+			guildRosterCache[strlower(name)] = {
+				level = level,
+				class = class,
+				zone = zone,
+				nnote = nnote,
+				online = online,
+				onote = onote,
+			}
+			if class then TurtleChatColors_ClassData(name, class, level); end
+		end
 	end
+	guildRosterReady = (numGuild > 0)
 end
 
 function GetGuildMemberInfo(gname)
-	local numGuild = GetNumGuildMembers();
-	for i = 1, numGuild do
-		local name,_,_,level,class,zone,nnote,onote,online = GetGuildRosterInfo(i); -- online: nil / 1
-		if onote=="" then onote=nil end
-		if (class and name) then 
-			if name == gname then 				
-				if nnote=="" then nnote=nil end
-				return level,class,zone,nnote,online,onote
-			end
-		elseif level and name==gname then
-				if nnote=="" then nnote=nil end
-				return level,class,zone,nnote,online,onote		
-		end
+	if not gname or gname == "" then return nil end
+	if not guildRosterReady and GetNumGuildMembers() > 0 then
+		gReadRoster()
+	end
+	local entry = guildRosterCache[strlower(gname)]
+	if entry and (entry.class or entry.level) then
+		return entry.level, entry.class, entry.zone, entry.nnote, entry.online, entry.onote
 	end
 	return nil
 end
@@ -653,56 +713,22 @@ function searchguild(arg) -- Search text in names and notes
 		arg = string.lower(arg)
 		local numGuild = GetNumGuildMembers();
 		if numGuild>0 then
-			if arg=="gepy" or arg=="cat" or arg=="catmedic" then DCFmsg(CYELLOW.."Searching for the alts of:  "..CWHITE.."CatMedic / Gepy"..CGRAY.." ...")
-			elseif arg=="keto" then DCFmsg(CYELLOW.."Searching for the alts of:  "..CWHITE.."KETO"..CGRAY.." ...")
-			else DCFmsg(CYELLOW.."Searching for:  "..CWHITE..string.upper(arg)..CGRAY.." ...") end
+			DCFmsg(CYELLOW.."Searching for:  "..CWHITE..string.upper(arg)..CGRAY.." ...")
 			for i = 1, numGuild do
 				local name,_,_,level,class,zone,nnote,onote,online = GetGuildRosterInfo(i); -- online: nil / 1
 				if (class and name and not online) then 
-					if arg=="keto" then
-						for acchk = 1,table.getn(ketoalts) do 
-							if ketoalts[acchk]==name then GShowGNInfo(name) end
-						end	
-					elseif arg=="gepy" or arg=="cat" or arg=="catmedic" then
-						for acchk = 1,table.getn(acc1alts) do 
-							if acc1alts[acchk]==name then GShowGNInfo(name) end
-						end								
-						for acchk = 1,table.getn(acc2alts) do 
-							if acc2alts[acchk]==name then GShowGNInfo(name) end
-						end								
-						for acchk = 1,table.getn(acc3alts) do 
-							if acc3alts[acchk]==name then GShowGNInfo(name) end
-						end								
-					elseif string.find(string.lower(name),arg) then GShowGNInfo(name)
-					elseif nnote~="" and string.find(string.lower(nnote),arg) then GShowGNInfo(name)
-					elseif onote~="" and string.find(string.lower(onote),arg) then GShowGNInfo(name)
+					if string.find(string.lower(name),arg,1,true) then GShowGNInfo(name)
+					elseif nnote and nnote~="" and string.find(string.lower(nnote),arg,1,true) then GShowGNInfo(name)
+					elseif onote and onote~="" and string.find(string.lower(onote),arg,1,true) then GShowGNInfo(name)
 					end
 				end
 			end	
 			for i = 1, numGuild do
 				local name,_,_,level,class,zone,nnote,onote,online = GetGuildRosterInfo(i); -- online: nil / 1
 				if (class and name and online) then 
-					if arg=="keto" then
-						local found = 0
-						for acchk = 1,table.getn(ketoalts) do if ketoalts[acchk]==name then found=acchk; end end
-						if found > 0 then GShowGNInfo(name) 
-						elseif nnote~="" and string.find(string.lower(nnote),arg) then 
-							GShowGNInfo(name); 
-							DCFmsg(CYELLOW.."New name, add to list!:  "..CWHITE..string.upper(name))
-						end
-					elseif arg=="gepy" or arg=="cat" or arg=="catmedic" then
-						for acchk = 1,table.getn(acc1alts) do 
-							if acc1alts[acchk]==name then GShowGNInfo(name) end
-						end								
-						for acchk = 1,table.getn(acc2alts) do 
-							if acc2alts[acchk]==name then GShowGNInfo(name) end
-						end								
-						for acchk = 1,table.getn(acc3alts) do 
-							if acc3alts[acchk]==name then GShowGNInfo(name) end
-						end								
-					elseif string.find(string.lower(name),arg) then GShowGNInfo(name)
-					elseif nnote~="" and string.find(string.lower(nnote),arg) then GShowGNInfo(name)
-					elseif onote~="" and string.find(string.lower(onote),arg) then GShowGNInfo(name)
+					if string.find(string.lower(name),arg,1,true) then GShowGNInfo(name)
+					elseif nnote and nnote~="" and string.find(string.lower(nnote),arg,1,true) then GShowGNInfo(name)
+					elseif onote and onote~="" and string.find(string.lower(onote),arg,1,true) then GShowGNInfo(name)
 					end
 				end
 			end	
@@ -718,9 +744,9 @@ end
 function GShowGNInfo(hName)
 	if hName then
 		local hLevel,hClass,hZone,hNote,online,oNote = GetGuildMemberInfo(hName) -- online: nil / 1
-		if level then
+		if hLevel then
 			GSnum = GSnum + 1
-			local hColor = TurtleChatColors_GetClassColor(string.upper(hClass))
+			local hColor = TurtleChatColors_GetClassColor(string.upper(hClass or ""))
 			local hNameLink = "|Hplayer:"..hName.."|h"..string.upper(hName).."|h"
 			local note = ""
 			if hNote and oNote then note = CGRAY.." ("..hNote.."|r"..CLGRAY.." / "..CGRAY..oNote..")|r"
@@ -728,27 +754,64 @@ function GShowGNInfo(hName)
 			elseif oNote then note = CGRAY.." ("..oNote..")|r" 
 			end 
 			if online then online=CGRAY.." ("..CWHITE.."Online"..CGRAY..")" else online = CGRAY.." (Offline)" end
-			local message="   "..CBGRAY..hLevel.."|r "..hColor..hNameLink.."|r"..note..CLORANGE.." @ "..CGREEN..hZone..online;
+			local message="   "..CBGRAY..hLevel.."|r "..hColor..hNameLink.."|r"..note..CLORANGE.." @ "..CGREEN..(hZone or "?")..online;
 			DCFmsg(message)
 		end
 	end
 end
 
+local function TCC_ToggleSetting(key, label)
+	if not TurtleChatColorsDB then TurtleChatColorsDB = {} end
+	TurtleChatColorsDB[key] = not TurtleChatColorsDB[key]
+	if key == "rip" then gripmsg = TurtleChatColorsDB.rip end
+	local state = TurtleChatColorsDB[key] and (CGREEN.."ON") or (CLRED.."OFF")
+	gkiir(label..": "..state)
+end
+
 function TCC_SlashCommandHandler(arg)
-	gkiir("/tcc:  '"..arg.."'")
 	if arg and arg~="" then
-		local _,_,command = string.find(arg,"(%l+)")		
-		local param = command
-		if (command) then
-			if command=="gs" or command=="sg" then gkiir("GS!") end
-			gkiir("command = "..command)
+		local _,_,command,rest = string.find(arg,"^(%S+)%s*(.-)%s*$")
+		if command then
+			command = string.lower(command)
+			if command=="dt" then
+				deletetorches()
+				gkiir("Deleted all 'Dim Torch' items from bags.")
+				return
+			elseif command=="gs" or command=="sg" then
+				searchguild(rest)
+				return
+			elseif command=="rested" then
+				showrested(1)
+				return
+			elseif command=="highlight" or command=="hl" then
+				TCC_ToggleSetting("highlight", "Keyword highlight")
+				return
+			elseif command=="hc" then
+				TCC_ToggleSetting("hc", "HC death/level-up formatting")
+				return
+			elseif command=="rip" then
+				TCC_ToggleSetting("rip", "HC death RIP suffix")
+				return
+			elseif command=="ahsound" or command=="ah" then
+				TCC_ToggleSetting("ahsound", "AH sold sound")
+				return
+			elseif command=="status" then
+				local db = TurtleChatColorsDB or TCC_DEFAULTS
+				local function fmt(v) return v and (CGREEN.."ON|r") or (CLRED.."OFF|r") end
+				gkiir("Status v"..TurtleChatColorsVer..": highlight="..fmt(db.highlight)..", hc="..fmt(db.hc)..", rip="..fmt(db.rip)..", ahsound="..fmt(db.ahsound)..", C_PlayerCache="..fmt(HAS_CAPI_PLAYERCACHE))
+				return
+			end
 		end
-	else
-		gkiir("TurtleChatColors /tcc commands:")
-		gkiir("dt - Deletes all 'Dim Torch' from your bags")
-		gkiir("gs <or> sg - Search guildmembers and notes for a text (not case sensitive)")
-		gkiir("                   Its the same as for example: /gsearch alch")
 	end
+	gkiir("TurtleChatColors v"..TurtleChatColorsVer.." /tcc commands:")
+	gkiir("highlight - Toggle keyword highlighting")
+	gkiir("hc - Toggle HC death/level-up formatting")
+	gkiir("rip - Toggle 'RIP :(' suffix on HC deaths")
+	gkiir("ahsound - Toggle sound on AH sale")
+	gkiir("status - Show current settings")
+	gkiir("dt - Deletes all 'Dim Torch' from your bags")
+	gkiir("rested - Shows current rested XP percentage")
+	gkiir("gs <text> - Search guildmembers and notes for text (same as /gs <text>)")
 end
 
 
@@ -760,11 +823,12 @@ end
 function TurtleChatColors_OnLoad() 
 	this:RegisterEvent("GUILD_ROSTER_UPDATE");
 	this:RegisterEvent("VARIABLES_LOADED");
-	--this:RegisterEvent("CHAT_MSG_SYSTEM"); -- for later: for parsing returned /who (SendWho) queries if can't find the player in the guildroster
-	--this:RegisterEvent("CHAT_MSG_LOOT");
 	this:RegisterEvent("PLAYER_LOGIN");
 	this:RegisterEvent("PLAYER_ENTERING_WORLD");
-	--this:RegisterEvent("WHO_LIST_UPDATE");	
+	this:RegisterEvent("PLAYER_TARGET_CHANGED");
+	this:RegisterEvent("UPDATE_MOUSEOVER_UNIT");
+	this:RegisterEvent("PARTY_MEMBERS_CHANGED");
+	this:RegisterEvent("RAID_ROSTER_UPDATE");
 	SlashCmdList["TCC"] = TCC_SlashCommandHandler; -- "TCC" --> SLASH_TCCn
 	SLASH_TCC1 = "/tcc"
 	SLASH_TCC2 = "/turtlechatcolors"
@@ -779,62 +843,58 @@ function TurtleChatColors_OnLoad()
 end
 
 function TurtleChatColors_OnEvent(event)
+	if (event == "PLAYER_LOGIN") then
+		HAS_CAPI_PLAYERCACHE = (CLASSIC_API_VERSION ~= nil) and C_PlayerCache and (type(C_PlayerCache.GetPlayerInfoByName) == "function") and true or false
+	end
 	if ((event == "PLAYER_ENTERING_WORLD") or (event == "PLAYER_LOGIN")) and (TurtleChatColorsHooked==false) then 
 		TurtleChatColorsHooked = true
 		TurtleChatColors_OrigChatFrame_OnEvent = ChatFrame_OnEvent;
 		ChatFrame_OnEvent = TurtleChatColors_ChatFrame_OnEvent;
 	end
 	if (event == "VARIABLES_LOADED") then 
+		if not TurtleChatColorsDB then TurtleChatColorsDB = {} end
+		for k, v in pairs(TCC_DEFAULTS) do
+			if TurtleChatColorsDB[k] == nil then TurtleChatColorsDB[k] = v end
+		end
+		gripmsg = TurtleChatColorsDB.rip
 		SetWhoToUI(0);
 		GuildRoster(); 
 	end	
 	if (event == "GUILD_ROSTER_UPDATE") then gReadRoster(); end
+	if (event == "PLAYER_TARGET_CHANGED") then TCC_LearnUnit("target"); end
+	if (event == "UPDATE_MOUSEOVER_UNIT") then TCC_LearnUnit("mouseover"); end
+	if (event == "PARTY_MEMBERS_CHANGED") then
+		for i = 1, 4 do TCC_LearnUnit("party"..i) end
+	end
+	if (event == "RAID_ROSTER_UPDATE") then
+		for i = 1, 40 do TCC_LearnUnit("raid"..i) end
+	end
 end
 
 
 function TurtleChatColors_ChatFrame_OnEvent(event)
 -- arg1 is the actual message
 -- arg2 is the player name
-	if (gspecial) and (event == "CHAT_MSG_LOOT") then -- XXX has selected Need for:  
-		--[[local tmessage = arg1
-		if string.find(tmessage," has selected Need ") and string.find(tmessage," for:") and gspecial then	
-			gReadRoster()
-			a,b = string.find(tmessage," has selected Need for: ");
-			hName = strsub(tmessage,1,a-1);
-			hItem = strsub(tmessage,b+1);
-			color,level = TurtleChatColors_ClassData(string.upper(hName));
-			tmessage = CYELLOW.."NEED|r:"..hItem..": "..color..string.upper(hName).."|r!";
-			this:AddMessage(tmessage);
-			return				
-		end		]]
-	elseif (event == "CHAT_MSG_SYSTEM") then --kiir("SYS!: "..arg1)
+	local origArg1 = arg1
+	local hl = (not TurtleChatColorsDB) or TurtleChatColorsDB.highlight
+	if (event == "CHAT_MSG_SYSTEM") then
 		local sysresult = TurtleChangeSystem(arg1)
-		if sysresult==nil or sysresult=="" then return
-		else this:AddMessage(sysresult); return
-		end
-	elseif (event == "CHAT_MSG_CHANNEL") then --text, playerName, languageName, channelName, playerName2, specialFlags, zoneChannelID, channelIndex, channelBaseName, languageID, lineID, guid, bnSenderID, isMobile, isSubtitle, hideSenderInLetterbox, supressRaidIcons
-		--kiir("ChannelName:  '"..arg9.."'");
+		if sysresult==nil or sysresult=="" then return end
+		arg1 = sysresult
+	elseif hl and (event == "CHAT_MSG_CHANNEL") and arg9 then --text, playerName, languageName, channelName, playerName2, specialFlags, zoneChannelID, channelIndex, channelBaseName
 		if arg9=="World" then arg1 = TCCHighlightStrs(arg1)
 		elseif strsub(arg9,1,5)=="Trade"   then arg1 = TCCHighlightStrs(arg1)
 		elseif strsub(arg9,1,7)=="General" then arg1 = TCCHighlightStrs(arg1)
 		elseif strsub(arg9,1,7)=="Looking" then arg1 = TCCHighlightStrs(arg1)
 		end
-		--kiir(arg4.." / "..arg9) -- channelName channelBaseName
-		--[[
-		if sysresult~="" then 
-			this:AddMessage(sysresult);
-			return
-		end
-		]]
-	elseif (event == "CHAT_MSG_HARDCORE") then --text, playerName, languageName, channelName, playerName2, specialFlags, zoneChannelID, channelIndex, channelBaseName, languageID, lineID, guid, bnSenderID, isMobile, isSubtitle, hideSenderInLetterbox, supressRaidIcons
+	elseif hl and (event == "CHAT_MSG_HARDCORE") then
 		arg1 = TCCHighlightStrs(arg1)
-		--this:AddMessage(arg1); return
-	elseif (event == "CHAT_MSG_GUILD") then --text, playerName, languageName, channelName, playerName2, specialFlags, zoneChannelID, channelIndex, channelBaseName, languageID, lineID, guid, bnSenderID, isMobile, isSubtitle, hideSenderInLetterbox, supressRaidIcons
+	elseif (event == "CHAT_MSG_GUILD") then
 		arg1 = TurtleChangeGuildChat(arg1)
-		--this:AddMessage(TurtleChangeGuildChat(arg1)); return
 	end
 	
 	TurtleChatColors_OrigChatFrame_OnEvent(event);
+	arg1 = origArg1
 end
 
 
