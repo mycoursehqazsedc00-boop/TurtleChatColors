@@ -326,22 +326,25 @@ function TurtleChangeGuildChat (message)
 	local g,h = string.find(message," ")
 	if ((a and c and a<3 and b<c) or (e and g and e<3 and f<g)) and (not string.find(message,"cleanchat")) then
 		local hName,gname,i
-		if (a and c and a<3 and b<c) then hName = strsub(message,b+1,c-1) else hName = strsub(message,f+1,g-1); end
-		gname = hName
-		i = string.find(gname," "); if i then gname=strsub(gname,1,i-1) end
-		i = string.find(gname,"%("); if i then gname=strsub(gname,1,i-1) end
-		i = string.find(gname,"/"); if i then gname=strsub(gname,1,i-1) end		
-		gname = string.upper(strsub(gname,1,1))..string.lower(strsub(gname,2)) -- first character uppercase, rest lowercase
-		local level,hClass = GetGuildMemberInfo(gname)
-		local hColor = CLGRAY;
-		if level then 
-			if not hClass then hClass=""; end
-			hColor = TurtleChatColors_GetClassColor(string.upper(hClass));
-		else
-			hColor = TCC_GetKnownClassColor(gname, nil)
+		local isBracket = (a and c and a<3 and b<c)
+		if isBracket then hName = strsub(message,b+1,c-1) else hName = strsub(message,f+1,g-1); end
+		if hName ~= "" and not string.find(hName, "|", 1, true) then
+			gname = hName
+			i = string.find(gname," "); if i then gname=strsub(gname,1,i-1) end
+			i = string.find(gname,"%("); if i then gname=strsub(gname,1,i-1) end
+			i = string.find(gname,"/"); if i then gname=strsub(gname,1,i-1) end		
+			gname = string.upper(strsub(gname,1,1))..string.lower(strsub(gname,2)) -- first character uppercase, rest lowercase
+			local level,hClass = GetGuildMemberInfo(gname)
+			local hColor = CLGRAY;
+			if level then 
+				if not hClass then hClass=""; end
+				hColor = TurtleChatColors_GetClassColor(string.upper(hClass));
+			else
+				hColor = TCC_GetKnownClassColor(gname, nil)
+			end
+			if isBracket then message = "["..hColor..hName.."|r]"..strsub(message,d+1);
+			else message = "@"..hColor..hName.."|r"..strsub(message,h); end
 		end
-		if (a and c and a<3 and b<c) then message = "["..hColor..hName.."|r]"..strsub(message,d+1);
-									 else message = "@"..hColor..hName.."|r"..strsub(message,h); end
 	end
 	if not TurtleChatColorsDB or TurtleChatColorsDB.highlight then
 		message = TCCHighlightStrs(message)
@@ -911,6 +914,7 @@ function TurtleChatColors_ClassData(arg2, class, level )
 			if pfUI and pfUI.chat then if pfUI.chat.classcolor then if pfUI.chat.classcolor~=1 then color=CGUILD; end end end
 			return color, TurtleChatColors_Level[arg2]; 
 		end
+		return "";
 	end
     -- NOT FOUND, have to check if I already have the name there...
     local found = TurtleChatColors_Names[arg2] and (TurtleChatColors_Level[arg2] == level) or nil
@@ -953,24 +957,24 @@ end
 
 function TurtleChatColors_GetClassColor( class )
 	local classcolor = CGUILD;
-	--coloring class text
-	if (class == CB_CLASS_MAGE) then
+	--coloring class text (support both localized CB_CLASS_* and English class tokens from UnitClass/C_PlayerCache)
+	if (class == CB_CLASS_MAGE or class == "MAGE") then
 		classcolor = "|cff69ccf0";
-	elseif (class == CB_CLASS_WARLOCK) then
+	elseif (class == CB_CLASS_WARLOCK or class == "WARLOCK") then
 		classcolor = "|cff9482c9";
-	elseif (class == CB_CLASS_PRIEST) then
+	elseif (class == CB_CLASS_PRIEST or class == "PRIEST") then
 		classcolor = "|cffffffff";
-	elseif (class == CB_CLASS_DRUID) then
+	elseif (class == CB_CLASS_DRUID or class == "DRUID") then
 		classcolor = "|cffff7d0a";
-	elseif (class == CB_CLASS_SHAMAN) then
+	elseif (class == CB_CLASS_SHAMAN or class == "SHAMAN") then
 		classcolor = "|cff0070de";
-	elseif (class == CB_CLASS_PALADIN) then
+	elseif (class == CB_CLASS_PALADIN or class == "PALADIN") then
 		classcolor = "|cfff58cba";
-	elseif (class == CB_CLASS_ROGUE) then
+	elseif (class == CB_CLASS_ROGUE or class == "ROGUE") then
 		classcolor = "|cfffff569";
-	elseif (class == CB_CLASS_HUNTER) then
+	elseif (class == CB_CLASS_HUNTER or class == "HUNTER") then
 		classcolor = "|cffabd473";
-	elseif (class == CB_CLASS_WARRIOR) then
+	elseif (class == CB_CLASS_WARRIOR or class == "WARRIOR") then
 		classcolor = "|cffc79c6e";
 	end
 	return classcolor;
