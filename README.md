@@ -5,7 +5,7 @@
 ## Client Mods Used
 | Mod | Purpose in this addon | Required? |
 |---|---|---|
-| ClassicAPI | Optional `C_PlayerCache.GetPlayerInfoByName` fallback for class-coloring non-guild players in Hardcore system messages | Optional |
+| ClassicAPI | Optional `C_PlayerCache.GetPlayerInfoByName`, `GetCurrentChatGUID` + `GetPlayerInfoByGUID`, `NAME_PLATE_UNIT_ADDED`, `PLAYER_FOCUS_CHANGED` passive class-learning, and optional `/tcc classnames` (`SetChatColorNameByClass`) | Optional |
 
 *(The addon runs in pure Vanilla 1.12 Lua 5.0 mode when ClassicAPI is absent.)*
 
@@ -33,6 +33,7 @@
 - `/tcc hc` — Toggle HC death/level-up formatting.
 - `/tcc rip` — Toggle `RIP :(` suffix on HC deaths.
 - `/tcc ahsound` — Toggle sound on AH sale.
+- `/tcc classnames` — Toggle sender class colors on chat prefixes (ClassicAPI, off by default).
 - `/tcc status` — Show current settings and `C_PlayerCache` status.
 - `/tcc dt` — Delete all `Dim Torch` items from bags.
 - `/tcc rested` — Show current rested XP percentage.

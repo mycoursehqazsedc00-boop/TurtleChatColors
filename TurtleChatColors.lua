@@ -7,11 +7,16 @@ TurtleChatColorsVer = 1.7
 local gspecial = false
 local tccGuildBrackets = 1
 local HAS_CAPI_PLAYERCACHE = false
+local HAS_CAPI_CHATGUID = false
+local HAS_CAPI_NAMEPLATE = false
+local HAS_CAPI_FOCUS = false
+local HAS_CAPI_CHATCLASS = false
 local TCC_DEFAULTS = {
 	highlight = true,
 	hc = true,
 	rip = false,
 	ahsound = true,
+	classnames = false,
 }
 local CLORANGE = "|cFFEEDD55"
 local CDYELLOW = "|cFFC9CC00"
@@ -763,6 +768,21 @@ function GShowGNInfo(hName)
 	end
 end
 
+local TCC_CHAT_CLASS_TYPES = {
+	"SAY", "YELL", "GUILD", "OFFICER", "PARTY", "PARTY_LEADER",
+	"RAID", "RAID_LEADER", "RAID_WARNING", "BATTLEGROUND", "BATTLEGROUND_LEADER",
+	"WHISPER", "CHANNEL1", "CHANNEL2", "CHANNEL3", "CHANNEL4", "CHANNEL5",
+	"CHANNEL6", "CHANNEL7", "CHANNEL8", "CHANNEL9", "CHANNEL10",
+}
+
+local function TCC_ApplyChatClassNames(enabled)
+	if not HAS_CAPI_CHATCLASS then return end
+	local flag = enabled and true or false
+	for i = 1, table.getn(TCC_CHAT_CLASS_TYPES) do
+		SetChatColorNameByClass(TCC_CHAT_CLASS_TYPES[i], flag)
+	end
+end
+
 local function TCC_ToggleSetting(key, label)
 	if not TurtleChatColorsDB then TurtleChatColorsDB = {} end
 	TurtleChatColorsDB[key] = not TurtleChatColorsDB[key]
@@ -798,10 +818,18 @@ function TCC_SlashCommandHandler(arg)
 			elseif command=="ahsound" or command=="ah" then
 				TCC_ToggleSetting("ahsound", "AH sold sound")
 				return
+			elseif command=="classnames" or command=="cn" then
+				if not HAS_CAPI_CHATCLASS then
+					gkiir("ClassicAPI SetChatColorNameByClass is not available.")
+					return
+				end
+				TCC_ToggleSetting("classnames", "Sender class names")
+				TCC_ApplyChatClassNames(TurtleChatColorsDB.classnames)
+				return
 			elseif command=="status" then
 				local db = TurtleChatColorsDB or TCC_DEFAULTS
 				local function fmt(v) return v and (CGREEN.."ON|r") or (CLRED.."OFF|r") end
-				gkiir("Status v"..TurtleChatColorsVer..": highlight="..fmt(db.highlight)..", hc="..fmt(db.hc)..", rip="..fmt(db.rip)..", ahsound="..fmt(db.ahsound)..", C_PlayerCache="..fmt(HAS_CAPI_PLAYERCACHE))
+				gkiir("Status v"..TurtleChatColorsVer..": highlight="..fmt(db.highlight)..", hc="..fmt(db.hc)..", rip="..fmt(db.rip)..", ahsound="..fmt(db.ahsound)..", classnames="..fmt(db.classnames)..", C_PlayerCache="..fmt(HAS_CAPI_PLAYERCACHE)..", ChatGUID="..fmt(HAS_CAPI_CHATGUID)..", NamePlate="..fmt(HAS_CAPI_NAMEPLATE))
 				return
 			end
 		end
@@ -811,6 +839,7 @@ function TCC_SlashCommandHandler(arg)
 	gkiir("hc - Toggle HC death/level-up formatting")
 	gkiir("rip - Toggle 'RIP :(' suffix on HC deaths")
 	gkiir("ahsound - Toggle sound on AH sale")
+	gkiir("classnames - Toggle sender class colors (ClassicAPI)")
 	gkiir("status - Show current settings")
 	gkiir("dt - Deletes all 'Dim Torch' from your bags")
 	gkiir("rested - Shows current rested XP percentage")
@@ -847,7 +876,21 @@ end
 
 function TurtleChatColors_OnEvent(event)
 	if (event == "PLAYER_LOGIN") then
-		HAS_CAPI_PLAYERCACHE = (CLASSIC_API_VERSION ~= nil) and C_PlayerCache and (type(C_PlayerCache.GetPlayerInfoByName) == "function") and true or false
+		local hasCAPI = (CLASSIC_API_VERSION ~= nil)
+		HAS_CAPI_PLAYERCACHE = hasCAPI and C_PlayerCache and (type(C_PlayerCache.GetPlayerInfoByName) == "function") and true or false
+		HAS_CAPI_CHATGUID = hasCAPI and (type(GetCurrentChatGUID) == "function") and (type(GetPlayerInfoByGUID) == "function") and true or false
+		HAS_CAPI_NAMEPLATE = hasCAPI and (C_NamePlate ~= nil) and true or false
+		HAS_CAPI_FOCUS = hasCAPI and (type(FocusUnit) == "function") and true or false
+		HAS_CAPI_CHATCLASS = hasCAPI and (type(SetChatColorNameByClass) == "function") and true or false
+		if HAS_CAPI_NAMEPLATE then
+			this:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+		end
+		if HAS_CAPI_FOCUS then
+			this:RegisterEvent("PLAYER_FOCUS_CHANGED")
+		end
+		if HAS_CAPI_CHATCLASS and TurtleChatColorsDB and TurtleChatColorsDB.classnames then
+			TCC_ApplyChatClassNames(true)
+		end
 	end
 	if ((event == "PLAYER_ENTERING_WORLD") or (event == "PLAYER_LOGIN")) and (TurtleChatColorsHooked==false) then 
 		TurtleChatColorsHooked = true
@@ -866,6 +909,8 @@ function TurtleChatColors_OnEvent(event)
 	if (event == "GUILD_ROSTER_UPDATE") then gReadRoster(); end
 	if (event == "PLAYER_TARGET_CHANGED") then TCC_LearnUnit("target"); end
 	if (event == "UPDATE_MOUSEOVER_UNIT") then TCC_LearnUnit("mouseover"); end
+	if (event == "PLAYER_FOCUS_CHANGED") then TCC_LearnUnit("focus"); end
+	if (event == "NAME_PLATE_UNIT_ADDED") and arg1 then TCC_LearnUnit(arg1); end
 	if (event == "PARTY_MEMBERS_CHANGED") then
 		for i = 1, 4 do TCC_LearnUnit("party"..i) end
 	end
@@ -879,6 +924,17 @@ function TurtleChatColors_ChatFrame_OnEvent(event)
 -- arg1 is the actual message
 -- arg2 is the player name
 	local origArg1 = arg1
+	if HAS_CAPI_CHATGUID and arg2 and arg2 ~= "" and strsub(event, 1, 9) == "CHAT_MSG_" and event ~= "CHAT_MSG_SYSTEM" then
+		if not TurtleChatColors_Names[string.upper(arg2)] then
+			local guid = GetCurrentChatGUID()
+			if guid then
+				local _, engClass = GetPlayerInfoByGUID(guid)
+				if engClass and engClass ~= "" then
+					TurtleChatColors_ClassData(arg2, engClass, nil)
+				end
+			end
+		end
+	end
 	local hl = (not TurtleChatColorsDB) or TurtleChatColorsDB.highlight
 	if (event == "CHAT_MSG_SYSTEM") then
 		local sysresult = TurtleChangeSystem(arg1)
