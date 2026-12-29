@@ -5,7 +5,7 @@
 ## Client Mods Used
 | Mod | Purpose in this addon | Required? |
 |---|---|---|
-| ClassicAPI | Optional `C_PlayerCache.GetPlayerInfoByName`, `GetCurrentChatGUID` + `GetPlayerInfoByGUID`, `NAME_PLATE_UNIT_ADDED`, `PLAYER_FOCUS_CHANGED` passive class-learning, and optional `/tcc classnames` (`SetChatColorNameByClass`) | Optional |
+| ClassicAPI | Optional `C_PlayerCache.GetPlayerInfoByName`, `GetCurrentChatGUID` + `GetPlayerInfoByGUID`, `NAME_PLATE_UNIT_ADDED`, `PLAYER_FOCUS_CHANGED` passive class-learning, `C_ClassColor.GetClassColor` custom class color sync, `/tcc classnames` (`SetChatColorNameByClass`), and AddOn Options panel (`InterfaceOptions_AddCategory`) | Optional |
 
 *(The addon runs in pure Vanilla 1.12 Lua 5.0 mode when ClassicAPI is absent.)*
 
@@ -23,12 +23,13 @@
   - Fixed `hNote_,oNote` typo in PvP and natural/burn/drown death blocks via `TCC_LookupGuildie`.
   - Guarded `strsub` and `string.find(...) > 15` against `nil` / `"??"` offsets, and moved `hLevel == 60` check after `hLevel` is parsed.
 - **Fixed `/who` results being hidden:** Removed unconditional suppression of `"player ... total"` and `"[...] Level ... - ..."` system messages.
-- **Fixed `TCCHighlightStrs` hyperlink corruption & leading-separator word loss:** Protected hyperlinks before phrase replacement/word splitting, fixed the leading-separator off-by-one bug, and replaced ~450 per-word linear scans with O(1) hash lookups.
+- **Fixed `TCCHighlightStrs` hyperlink/texture corruption & leading-separator word loss:** Protected hyperlinks (`|H...|h`), inline textures (`|T...|t`), and atlases (`|A...|a`) before phrase replacement/word splitting, fixed the leading-separator off-by-one bug, and replaced ~450 per-word linear scans with O(1) hash lookups.
 - **Added session-only non-guild class learning (cross-faction safe, 0B SavedVariables):** Learns `englishClass` from `target`, `mouseover`, `party1..4`, `raid1..40`, plus optional `ClassicAPI` `C_PlayerCache`.
 - **Added `TurtleChatColorsDB` toggles & synced version (`1.7`):** Added `/tcc highlight`, `/tcc hc`, `/tcc rip`, `/tcc ahsound`, `/tcc status`, `/tcc dt`, `/tcc rested`, and `/tcc gs <text>`.
 
 ## Usage
 - `/gs <text>` (or `/gsearch`, `/searchguild`, `/guildsearch`, `/gsrc`, `/gsrch`, `/searchg`) — Search guild members and notes.
+- `/tcc options` (or `/tcc config`) — Open the AddOn Options panel (ClassicAPI v1.27+).
 - `/tcc highlight` — Toggle keyword highlighting.
 - `/tcc hc` — Toggle HC death/level-up formatting.
 - `/tcc rip` — Toggle `RIP :(` suffix on HC deaths.

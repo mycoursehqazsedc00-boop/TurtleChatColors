@@ -11,6 +11,9 @@ local HAS_CAPI_CHATGUID = false
 local HAS_CAPI_NAMEPLATE = false
 local HAS_CAPI_FOCUS = false
 local HAS_CAPI_CHATCLASS = false
+local HAS_CAPI_CLASSCOLOR = false
+local HAS_CAPI_OPTIONS = false
+local tccOptionsPanel = nil
 local TCC_DEFAULTS = {
 	highlight = true,
 	hc = true,
@@ -168,7 +171,7 @@ function TCCHighlightStrs (message)
   if (message ~= "") and (message ~= nil) then
 	if string.upper(message)=="GZ" or string.upper(message)=="GZ!" then return CWTSGREEN..message.."|r" end
 
-	-- Protect hyperlinks (items, spells, players, quests, etc.) from phrase replacement & word splitting
+	-- Protect hyperlinks (items, spells, players, quests) and inline textures/atlases from phrase replacement & word splitting
 	local linkCount = 0
 	message = string.gsub(message, "(|c%x%x%x%x%x%x%x%x|H.-|h.-|h|r)", function(link)
 		linkCount = linkCount + 1
@@ -178,6 +181,16 @@ function TCCHighlightStrs (message)
 	message = string.gsub(message, "(|H.-|h.-|h)", function(link)
 		linkCount = linkCount + 1
 		tccLinks[linkCount] = link
+		return "\1TCCLINK"..linkCount.."\1"
+	end)
+	message = string.gsub(message, "(|T.-|t)", function(tex)
+		linkCount = linkCount + 1
+		tccLinks[linkCount] = tex
+		return "\1TCCLINK"..linkCount.."\1"
+	end)
+	message = string.gsub(message, "(|A.-|a)", function(atlas)
+		linkCount = linkCount + 1
+		tccLinks[linkCount] = atlas
 		return "\1TCCLINK"..linkCount.."\1"
 	end)
 
@@ -783,6 +796,81 @@ local function TCC_ApplyChatClassNames(enabled)
 	end
 end
 
+local function TCC_InitOptionsPanel()
+	if tccOptionsPanel or not HAS_CAPI_OPTIONS then return end
+	local panel = CreateFrame("Frame", "TurtleChatColorsOptionsPanel")
+	panel.name = "TurtleChatColors"
+
+	local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+	title:SetPoint("TOPLEFT", 16, -16)
+	title:SetText("TurtleChatColors v"..TurtleChatColorsVer)
+
+	local sub = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
+	sub:SetText("Configure chat keyword highlighting, Hardcore system messages, and ClassicAPI features.")
+
+	local checks = {}
+	local items = {
+		{ key = "highlight", label = "Enable chat keyword highlighting" },
+		{ key = "hc", label = "Format Hardcore death & level-up system messages" },
+		{ key = "rip", label = "Append 'RIP :(' suffix to Hardcore death messages" },
+		{ key = "ahsound", label = "Play sound when an auction sells" },
+		{ key = "classnames", label = "Color sender names by class (ClassicAPI)", requiresChatClass = true },
+	}
+
+	for i = 1, table.getn(items) do
+		local item = items[i]
+		local cb = CreateFrame("CheckButton", "TurtleChatColorsOptCheck"..i, panel, "OptionsCheckButtonTemplate")
+		cb:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", -2, -14 - (i - 1) * 30)
+		local labelFS = getglobal(cb:GetName().."Text")
+		if labelFS then labelFS:SetText(item.label) end
+		cb.tccKey = item.key
+		cb.tccRequiresChatClass = item.requiresChatClass
+		cb:SetScript("OnClick", function()
+			if not TurtleChatColorsDB then TurtleChatColorsDB = {} end
+			local checked = this:GetChecked() and true or false
+			TurtleChatColorsDB[this.tccKey] = checked
+			if this.tccKey == "rip" then gripmsg = checked end
+			if this.tccKey == "classnames" and HAS_CAPI_CHATCLASS then
+				TCC_ApplyChatClassNames(checked)
+			end
+		end)
+		checks[i] = cb
+	end
+
+	local statusText = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	statusText:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -14 - table.getn(items) * 30 - 12)
+
+	local function refreshPanel()
+		local db = TurtleChatColorsDB or TCC_DEFAULTS
+		for i = 1, table.getn(checks) do
+			local cb = checks[i]
+			cb:SetChecked(db[cb.tccKey] and 1 or nil)
+			if cb.tccRequiresChatClass and not HAS_CAPI_CHATCLASS then
+				cb:Disable()
+			else
+				cb:Enable()
+			end
+		end
+		local function flag(v) return v and "ON" or "OFF" end
+		statusText:SetText("ClassicAPI features: C_PlayerCache="..flag(HAS_CAPI_PLAYERCACHE)..", ChatGUID="..flag(HAS_CAPI_CHATGUID)..", NamePlate="..flag(HAS_CAPI_NAMEPLATE)..", Focus="..flag(HAS_CAPI_FOCUS)..", ClassColor="..flag(HAS_CAPI_CLASSCOLOR))
+	end
+
+	panel.refresh = refreshPanel
+	panel.default = function()
+		if not TurtleChatColorsDB then TurtleChatColorsDB = {} end
+		for k, v in pairs(TCC_DEFAULTS) do
+			TurtleChatColorsDB[k] = v
+		end
+		gripmsg = TurtleChatColorsDB.rip
+		if HAS_CAPI_CHATCLASS then TCC_ApplyChatClassNames(TurtleChatColorsDB.classnames) end
+		refreshPanel()
+	end
+
+	InterfaceOptions_AddCategory(panel)
+	tccOptionsPanel = panel
+end
+
 local function TCC_ToggleSetting(key, label)
 	if not TurtleChatColorsDB then TurtleChatColorsDB = {} end
 	TurtleChatColorsDB[key] = not TurtleChatColorsDB[key]
@@ -826,15 +914,23 @@ function TCC_SlashCommandHandler(arg)
 				TCC_ToggleSetting("classnames", "Sender class names")
 				TCC_ApplyChatClassNames(TurtleChatColorsDB.classnames)
 				return
+			elseif command=="options" or command=="config" then
+				if HAS_CAPI_OPTIONS and tccOptionsPanel and type(InterfaceOptionsFrame_OpenToCategory) == "function" then
+					InterfaceOptionsFrame_OpenToCategory(tccOptionsPanel)
+				else
+					gkiir("AddOn Options panel requires ClassicAPI v1.27+.")
+				end
+				return
 			elseif command=="status" then
 				local db = TurtleChatColorsDB or TCC_DEFAULTS
 				local function fmt(v) return v and (CGREEN.."ON|r") or (CLRED.."OFF|r") end
-				gkiir("Status v"..TurtleChatColorsVer..": highlight="..fmt(db.highlight)..", hc="..fmt(db.hc)..", rip="..fmt(db.rip)..", ahsound="..fmt(db.ahsound)..", classnames="..fmt(db.classnames)..", C_PlayerCache="..fmt(HAS_CAPI_PLAYERCACHE)..", ChatGUID="..fmt(HAS_CAPI_CHATGUID)..", NamePlate="..fmt(HAS_CAPI_NAMEPLATE))
+				gkiir("Status v"..TurtleChatColorsVer..": highlight="..fmt(db.highlight)..", hc="..fmt(db.hc)..", rip="..fmt(db.rip)..", ahsound="..fmt(db.ahsound)..", classnames="..fmt(db.classnames)..", C_PlayerCache="..fmt(HAS_CAPI_PLAYERCACHE)..", ChatGUID="..fmt(HAS_CAPI_CHATGUID)..", NamePlate="..fmt(HAS_CAPI_NAMEPLATE)..", ClassColor="..fmt(HAS_CAPI_CLASSCOLOR))
 				return
 			end
 		end
 	end
 	gkiir("TurtleChatColors v"..TurtleChatColorsVer.." /tcc commands:")
+	gkiir("options - Open Interface Options panel (ClassicAPI)")
 	gkiir("highlight - Toggle keyword highlighting")
 	gkiir("hc - Toggle HC death/level-up formatting")
 	gkiir("rip - Toggle 'RIP :(' suffix on HC deaths")
@@ -882,6 +978,8 @@ function TurtleChatColors_OnEvent(event)
 		HAS_CAPI_NAMEPLATE = hasCAPI and (C_NamePlate ~= nil) and true or false
 		HAS_CAPI_FOCUS = hasCAPI and (type(FocusUnit) == "function") and true or false
 		HAS_CAPI_CHATCLASS = hasCAPI and (type(SetChatColorNameByClass) == "function") and true or false
+		HAS_CAPI_CLASSCOLOR = hasCAPI and C_ClassColor and (type(C_ClassColor.GetClassColor) == "function") and true or false
+		HAS_CAPI_OPTIONS = hasCAPI and (type(InterfaceOptions_AddCategory) == "function") and true or false
 		if HAS_CAPI_NAMEPLATE then
 			this:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 		end
@@ -890,6 +988,9 @@ function TurtleChatColors_OnEvent(event)
 		end
 		if HAS_CAPI_CHATCLASS and TurtleChatColorsDB and TurtleChatColorsDB.classnames then
 			TCC_ApplyChatClassNames(true)
+		end
+		if HAS_CAPI_OPTIONS then
+			TCC_InitOptionsPanel()
 		end
 	end
 	if ((event == "PLAYER_ENTERING_WORLD") or (event == "PLAYER_LOGIN")) and (TurtleChatColorsHooked==false) then 
@@ -1012,26 +1113,34 @@ CB_CLASS_WARRIOR = "KRIEGER";
 end
 
 function TurtleChatColors_GetClassColor( class )
+	local token = nil
 	local classcolor = CGUILD;
 	--coloring class text (support both localized CB_CLASS_* and English class tokens from UnitClass/C_PlayerCache)
 	if (class == CB_CLASS_MAGE or class == "MAGE") then
-		classcolor = "|cff69ccf0";
+		token = "MAGE"; classcolor = "|cff69ccf0";
 	elseif (class == CB_CLASS_WARLOCK or class == "WARLOCK") then
-		classcolor = "|cff9482c9";
+		token = "WARLOCK"; classcolor = "|cff9482c9";
 	elseif (class == CB_CLASS_PRIEST or class == "PRIEST") then
-		classcolor = "|cffffffff";
+		token = "PRIEST"; classcolor = "|cffffffff";
 	elseif (class == CB_CLASS_DRUID or class == "DRUID") then
-		classcolor = "|cffff7d0a";
+		token = "DRUID"; classcolor = "|cffff7d0a";
 	elseif (class == CB_CLASS_SHAMAN or class == "SHAMAN") then
-		classcolor = "|cff0070de";
+		token = "SHAMAN"; classcolor = "|cff0070de";
 	elseif (class == CB_CLASS_PALADIN or class == "PALADIN") then
-		classcolor = "|cfff58cba";
+		token = "PALADIN"; classcolor = "|cfff58cba";
 	elseif (class == CB_CLASS_ROGUE or class == "ROGUE") then
-		classcolor = "|cfffff569";
+		token = "ROGUE"; classcolor = "|cfffff569";
 	elseif (class == CB_CLASS_HUNTER or class == "HUNTER") then
-		classcolor = "|cffabd473";
+		token = "HUNTER"; classcolor = "|cffabd473";
 	elseif (class == CB_CLASS_WARRIOR or class == "WARRIOR") then
-		classcolor = "|cffc79c6e";
+		token = "WARRIOR"; classcolor = "|cffc79c6e";
+	end
+	if HAS_CAPI_CLASSCOLOR and token then
+		local c = C_ClassColor.GetClassColor(token)
+		if c and c.GenerateHexColorMarkup then
+			local markup = c:GenerateHexColorMarkup()
+			if markup and markup ~= "" then return markup end
+		end
 	end
 	return classcolor;
 end
